@@ -31,6 +31,7 @@ class Settings:
     channel_request_delay_seconds: float
     max_posts_per_channel: int
     silent_initial_sync: bool
+    database_url: str
     database_path: Path
     channels_config_path: Path
     departments_config_path: Path
@@ -57,6 +58,7 @@ def load_settings(env_path: str | Path | None = None) -> Settings:
         channel_request_delay_seconds=max(0.5, float(os.getenv("CHANNEL_REQUEST_DELAY_SECONDS", "2.0"))),
         max_posts_per_channel=max(5, int(os.getenv("MAX_POSTS_PER_CHANNEL", "20"))),
         silent_initial_sync=os.getenv("SILENT_INITIAL_SYNC", "true").strip().lower() in {"1", "true", "yes"},
+        database_url=os.getenv("DATABASE_URL", "").strip(),
         database_path=Path(os.getenv("DATABASE_PATH", "data/jobs.db")),
         channels_config_path=Path(os.getenv("CHANNELS_CONFIG_PATH", "config/channels.json")),
         departments_config_path=Path(os.getenv("DEPARTMENTS_CONFIG_PATH", "config/departments.json")),
@@ -84,10 +86,8 @@ def load_channels(path: Path) -> list[ChannelConfig]:
             default_dept = item.get("default_department") or None
 
         if not username or username.startswith("example_"):
-            # Skip placeholder entries unless user replaced them
-            if username.startswith("example_"):
-                continue
-        if not username or username.lower() in seen:
+            continue
+        if username.lower() in seen:
             continue
         seen.add(username.lower())
         channels.append(

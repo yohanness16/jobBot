@@ -63,7 +63,7 @@ async def notify_matching_users(
             )
             await db.record_delivery(user.telegram_id, job.job_id)
             sent_count += 1
-            await asyncio.sleep(0.05)  # gentle pacing for Telegram rate limits
+            await asyncio.sleep(0.05)
         except TelegramForbiddenError:
             logger.info("User %s blocked the bot; pausing their alerts.", user.telegram_id)
             await db.set_user_active(user.telegram_id, False)
@@ -117,7 +117,7 @@ async def run_scrape_cycle(
 
                     job_id = await db.save_job(classified)
                     if job_id is None:
-                        continue  # duplicate post or repost from another channel
+                        continue
 
                     new_jobs_saved += 1
                     logger.info(
@@ -198,7 +198,7 @@ async def main() -> None:
     if web_app_url:
         logger.info("Telegram Mini App URL detected: %s", web_app_url)
 
-    db = Database(settings.database_path)
+    db = Database(settings.database_path, database_url=settings.database_url)
     await db.connect()
 
     classifier = JobClassifier(
