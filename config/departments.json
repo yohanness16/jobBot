@@ -1,0 +1,331 @@
+{
+  "departments": [
+    {
+      "id": "it_software",
+      "name": "IT & Software",
+      "emoji": "💻",
+      "strong_keywords": [
+        "software engineer",
+        "software developer",
+        "web developer",
+        "frontend",
+        "front-end",
+        "backend",
+        "back-end",
+        "full stack",
+        "full-stack",
+        "mobile developer",
+        "flutter",
+        "react native",
+        "devops",
+        "cybersecurity",
+        "network administrator",
+        "system administrator",
+        "database administrator",
+        "data scientist",
+        "data analyst",
+        "machine learning",
+        "qa engineer",
+        "quality assurance",
+        "it officer",
+        "it support",
+        "help desk",
+        "cloud engineer",
+        "computer science"
+      ],
+      "keywords": [
+        "python",
+        "javascript",
+        "typescript",
+        "java",
+        "c#",
+        "golang",
+        "php",
+        "laravel",
+        "django",
+        "node.js",
+        "nodejs",
+        "react",
+        "angular",
+        "vue",
+        "sql",
+        "postgresql",
+        "mongodb",
+        "docker",
+        "kubernetes",
+        "aws",
+        "linux",
+        "api",
+        "git",
+        "ict",
+        "erp",
+        "networking",
+        "cissp",
+        "ccna"
+      ]
+    },
+    {
+      "id": "engineering",
+      "name": "Engineering",
+      "emoji": "⚙️",
+      "strong_keywords": [
+        "civil engineer",
+        "electrical engineer",
+        "mechanical engineer",
+        "industrial engineer",
+        "chemical engineer",
+        "site engineer",
+        "office engineer",
+        "quantity surveyor",
+        "structural engineer",
+        "construction manager",
+        "architect",
+        "autocad"
+      ],
+      "keywords": [
+        "engineering",
+        "construction",
+        "surveying",
+        "hvac",
+        "plc",
+        "maintenance engineer",
+        "electromechanical",
+        "revit",
+        "boq",
+        "cad",
+        "manufacturing"
+      ]
+    },
+    {
+      "id": "finance_accounting",
+      "name": "Finance & Accounting",
+      "emoji": "💰",
+      "strong_keywords": [
+        "accountant",
+        "senior accountant",
+        "junior accountant",
+        "financial analyst",
+        "finance officer",
+        "finance manager",
+        "internal auditor",
+        "external auditor",
+        "tax officer",
+        "payroll officer",
+        "credit analyst",
+        "bank officer",
+        "cashier"
+      ],
+      "keywords": [
+        "accounting",
+        "finance",
+        "audit",
+        "peachtree",
+        "quickbooks",
+        "ifrs",
+        "acca",
+        "cpa",
+        "bookkeeping",
+        "budgeting",
+        "taxation",
+        "banking",
+        "treasury",
+        "ledger"
+      ]
+    },
+    {
+      "id": "sales_marketing",
+      "name": "Sales & Marketing",
+      "emoji": "📣",
+      "strong_keywords": [
+        "sales representative",
+        "sales executive",
+        "sales officer",
+        "sales manager",
+        "marketing officer",
+        "marketing manager",
+        "digital marketing",
+        "social media manager",
+        "business development",
+        "account executive",
+        "brand manager",
+        "content creator"
+      ],
+      "keywords": [
+        "sales",
+        "marketing",
+        "seo",
+        "sem",
+        "copywriting",
+        "advertising",
+        "crm",
+        "b2b",
+        "b2c",
+        "promotion",
+        "lead generation",
+        "merchandiser"
+      ]
+    },
+    {
+      "id": "hr_admin",
+      "name": "HR & Administration",
+      "emoji": "👥",
+      "strong_keywords": [
+        "human resource",
+        "hr officer",
+        "hr manager",
+        "recruiter",
+        "talent acquisition",
+        "admin assistant",
+        "administrative assistant",
+        "office manager",
+        "executive assistant",
+        "receptionist",
+        "secretary"
+      ],
+      "keywords": [
+        "recruitment",
+        "onboarding",
+        "payroll",
+        "administration",
+        "office admin",
+        "personnel",
+        "staffing",
+        "clerical"
+      ]
+    },
+    {
+      "id": "healthcare",
+      "name": "Healthcare & Medical",
+      "emoji": "🏥",
+      "strong_keywords": [
+        "medical doctor",
+        "general practitioner",
+        "registered nurse",
+        "pharmacist",
+        "laboratory technician",
+        "lab technologist",
+        "public health",
+        "health officer",
+        "midwife",
+        "dentist",
+        "radiographer"
+      ],
+      "keywords": [
+        "nurse",
+        "nursing",
+        "pharmacy",
+        "clinical",
+        "hospital",
+        "medical",
+        "healthcare",
+        "patient care",
+        "epidemiology"
+      ]
+    },
+    {
+      "id": "design_creative",
+      "name": "Design & Creative",
+      "emoji": "🎨",
+      "strong_keywords": [
+        "graphic designer",
+        "ui/ux designer",
+        "ux designer",
+        "ui designer",
+        "product designer",
+        "video editor",
+        "motion graphics",
+        "creative director",
+        "3d artist"
+      ],
+      "keywords": [
+        "figma",
+        "photoshop",
+        "illustrator",
+        "after effects",
+        "premiere pro",
+        "branding",
+        "typography",
+        "wireframe",
+        "animation",
+        "canva"
+      ]
+    },
+    {
+      "id": "logistics_supply",
+      "name": "Logistics & Supply Chain",
+      "emoji": "🚚",
+      "strong_keywords": [
+        "supply chain",
+        "procurement officer",
+        "logistics officer",
+        "warehouse manager",
+        "store keeper",
+        "storekeeper",
+        "fleet manager",
+        "purchasing officer",
+        "inventory controller"
+      ],
+      "keywords": [
+        "procurement",
+        "logistics",
+        "warehouse",
+        "inventory",
+        "customs",
+        "import",
+        "export",
+        "dispatch",
+        "shipping",
+        "driver"
+      ]
+    },
+    {
+      "id": "customer_support",
+      "name": "Customer Support",
+      "emoji": "🎧",
+      "strong_keywords": [
+        "customer service",
+        "customer support",
+        "call center",
+        "client relations",
+        "customer care",
+        "support specialist"
+      ],
+      "keywords": [
+        "call centre",
+        "ticketing",
+        "zendesk",
+        "front desk",
+        "client support",
+        "helpdesk"
+      ]
+    },
+    {
+      "id": "education",
+      "name": "Education & Training",
+      "emoji": "📚",
+      "strong_keywords": [
+        "teacher",
+        "lecturer",
+        "instructor",
+        "academic coordinator",
+        "school principal",
+        "trainer",
+        "tutor"
+      ],
+      "keywords": [
+        "teaching",
+        "curriculum",
+        "university",
+        "college",
+        "education",
+        "pedagogy",
+        "classroom"
+      ]
+    }
+  ],
+  "fallback_department": {
+    "id": "general",
+    "name": "General / Other",
+    "emoji": "📌"
+  }
+}
