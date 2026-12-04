@@ -7,44 +7,12 @@ from typing import Optional
 
 import aiosqlite
 
+from src.classifier import user_matches_job
 from src.models import ClassifiedJob, UserProfile
 
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-def user_matches_job(user: UserProfile, job: ClassifiedJob) -> bool:
-    """Check whether a classified job matches a user's registered departments, experience, and reference keywords."""
-    if not user.is_active:
-        return False
-
-    # 1. Department match (user must register at least one department to receive alerts)
-    if not user.departments:
-        return False
-    if job.department not in user.departments:
-        return False
-
-    # 2. Experience level match ("Any" accepts all; jobs with "Any" experience also pass)
-    if user.experience_level != "Any" and job.experience_level != "Any":
-        if user.experience_level != job.experience_level:
-            return False
-
-    # 3. Optional custom reference keywords (matches if ANY keyword appears in title/skills/requirements/text)
-    if user.keywords:
-        haystack = " ".join(
-            [
-                job.title,
-                job.department,
-                " ".join(job.skills),
-                " ".join(job.requirements),
-                job.raw_text,
-            ]
-        ).lower()
-        if not any(kw.lower() in haystack for kw in user.keywords):
-            return False
-
-    return True
 
 
 class Database:
@@ -155,7 +123,7 @@ class Database:
     # ---------- Jobs ----------
 
     async def save_job(self, job: ClassifiedJob) -> Optional[int]:
-        """Insert a job if neither (channel, message_id) nor content_hash already exists. Returns new job_id or None."""
+        """Insert a job if neither (channel, message_id) nor content_hash already exists."""
         try:
             cur = await self.conn.execute(
                 """
@@ -232,6 +200,49 @@ class Database:
         async with self.conn.execute(sql, params) as cur:
             rows = await cur.fetchall()
             return [self._row_to_job(r) for r in rows]
+
+    async def list_jobs(
+        self,
+        department: Optional[str] = None,
+        experience_level: Optional[str] = None,
+        query: Optional[str] = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[ClassifiedJob], int]:
+        """Paginated job listing with optional department, experience, and search filters for the HTML job board."""
+        where_clauses: list[str] = []
+        params: list[object] = []
+
+        if department:
+            where_clauses.append("department = ?")
+            params.append(department)
+        if experience_level:
+            where_clauses.append("experience_level = ?")
+            params.append(experience_level)
+        if query:
+            like = f"%{query.strip()}%"
+            where_clauses.append("(title LIKE ? OR raw_text LIKE ? OR skills_json LIKE ? OR department LIKE ?)")
+            params.extend([like, like, like, like])
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+
+        async with self.conn.execute(f"SELECT COUNT(*) AS cnt FROM jobs {where_sql}", params) as cur:
+            row = await cur.fetchone()
+            total = int(row["cnt"]) if row else 0
+
+        async with self.conn.execute(
+            f"SELECT * FROM jobs {where_sql} ORDER BY id DESC LIMIT ? OFFSET ?",
+            [*params, limit, offset],
+        ) as cur:
+            rows = await cur.fetchall()
+            return [self._row_to_job(r) for r in rows], total
+
+    async def get_department_counts(self) -> dict[str, int]:
+        async with self.conn.execute(
+            "SELECT department, COUNT(*) AS cnt FROM jobs GROUP BY department"
+        ) as cur:
+            rows = await cur.fetchall()
+            return {str(r["department"]): int(r["cnt"]) for r in rows}
 
     async def get_latest_jobs_for_user(self, user: UserProfile, limit: int = 5) -> list[ClassifiedJob]:
         async with self.conn.execute("SELECT * FROM jobs ORDER BY id DESC LIMIT 100") as cur:

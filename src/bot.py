@@ -2,15 +2,25 @@ from __future__ import annotations
 
 import html
 from pathlib import Path
+from typing import Optional
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    BotCommand,
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    Message,
+    ReplyKeyboardMarkup,
+    WebAppInfo,
+)
 
 from src.config import load_channels
 from src.database import Database
 from src.formatter import format_job_card, format_user_profile
-from src.models import DepartmentConfig
+from src.models import ClassifiedJob, DepartmentConfig
 
 EXPERIENCE_LEVELS = [
     "Any",
@@ -18,6 +28,48 @@ EXPERIENCE_LEVELS = [
     "Mid-Level",
     "Senior",
 ]
+
+BOT_COMMANDS = [
+    BotCommand(command="start", description="Open menu & register departments"),
+    BotCommand(command="board", description="Open visual HTML Job Board inside Telegram"),
+    BotCommand(command="latest", description="Latest jobs matching your profile"),
+    BotCommand(command="departments", description="Choose preferred department(s)"),
+    BotCommand(command="experience", description="Filter by experience level"),
+    BotCommand(command="keywords", description="Set custom skill/role keywords"),
+    BotCommand(command="search", description="Search jobs by keyword"),
+    BotCommand(command="profile", description="View your saved profile"),
+    BotCommand(command="channels", description="List monitored job channels"),
+    BotCommand(command="pause", description="Pause live job alerts"),
+    BotCommand(command="resume", description="Resume live job alerts"),
+    BotCommand(command="help", description="Show help & commands"),
+]
+
+
+def build_main_keyboard(web_app_url: Optional[str] = None) -> ReplyKeyboardMarkup:
+    """Persistent bottom button menu so users can navigate smoothly without typing commands."""
+    row1 = [KeyboardButton(text="🔥 Latest Jobs")]
+    if web_app_url and web_app_url.startswith("https://"):
+        row1.append(KeyboardButton(text="🌐 Open Job Board", web_app=WebAppInfo(url=web_app_url)))
+    else:
+        row1.append(KeyboardButton(text="🔍 Search Jobs"))
+
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            row1,
+            [KeyboardButton(text="🏢 Departments"), KeyboardButton(text="🎯 Experience")],
+            [KeyboardButton(text="👤 My Profile"), KeyboardButton(text="📢 Channels")],
+            [KeyboardButton(text="⏸ Pause / ▶️ Resume"), KeyboardButton(text="❓ Help")],
+        ],
+        resize_keyboard=True,
+        input_field_placeholder="Tap a button or type /search <keyword>...",
+    )
+
+
+def build_job_card_buttons(job: ClassifiedJob, web_app_url: Optional[str] = None) -> InlineKeyboardMarkup:
+    row = [InlineKeyboardButton(text="📩 View Original Post", url=job.post_url)]
+    if web_app_url and web_app_url.startswith("https://"):
+        row.append(InlineKeyboardButton(text="🌐 All Jobs", web_app=WebAppInfo(url=web_app_url)))
+    return InlineKeyboardMarkup(inline_keyboard=[row])
 
 
 def _build_departments_keyboard(
@@ -39,7 +91,7 @@ def _build_departments_keyboard(
     if row:
         rows.append(row)
 
-    rows.append([InlineKeyboardButton(text="✔ Done / View Profile", callback_data="dept_done")])
+    rows.append([InlineKeyboardButton(text="✔ Save & View Profile", callback_data="dept_done")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -61,11 +113,13 @@ def create_bot_router(
     departments: list[DepartmentConfig],
     fallback_dept: DepartmentConfig,
     channels_config_path: Path,
+    web_app_url: Optional[str] = None,
 ) -> Router:
     router = Router()
     all_depts = departments + [fallback_dept]
     dept_by_id = {d.id: d for d in all_depts}
     dept_emojis = {d.name: d.emoji for d in all_depts}
+    main_kb = build_main_keyboard(web_app_url)
 
     @router.message(CommandStart())
     async def cmd_start(message: Message) -> None:
@@ -76,19 +130,38 @@ def create_bot_router(
             username=message.from_user.username,
             full_name=message.from_user.full_name,
         )
-        welcome = (
+        await message.answer(
             f"Hi <b>{html.escape(user.full_name)}</b>! 👋\n\n"
-            "I monitor multiple Telegram job channels, extract job requirements, "
-            "classify listings by department, and send you only the jobs that match your profile.\n\n"
-            "<b>Step 1:</b> Tap your preferred department(s) below to register for alerts.\n"
-            "<b>Step 2:</b> Optionally set your experience level (/experience) or custom reference keywords (/keywords)."
+            "I monitor Telegram job channels, extract requirements, classify listings by department, "
+            "and alert you when a matching job drops.\n\n"
+            "Use the buttons below anytime—or tap your preferred department(s) right now to get started:",
+            reply_markup=main_kb,
         )
         await message.answer(
-            welcome,
+            "<b>Select your preferred department(s):</b>",
             reply_markup=_build_departments_keyboard(all_depts, user.departments),
         )
 
+    @router.message(Command("board"))
+    async def cmd_board(message: Message) -> None:
+        if web_app_url and web_app_url.startswith("https://"):
+            kb = InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [InlineKeyboardButton(text="🌐 Open Live Job Board", web_app=WebAppInfo(url=web_app_url))]
+                ]
+            )
+            await message.answer(
+                "Tap below to browse, filter, and search all live jobs inside Telegram:",
+                reply_markup=kb,
+            )
+        else:
+            await message.answer(
+                "The visual HTML Job Board is running locally on <code>http://localhost:10000/app</code>.\n"
+                "Once deployed on Render (HTTPS), Telegram will automatically open it inside the bot!"
+            )
+
     @router.message(Command("departments"))
+    @router.message(F.text == "🏢 Departments")
     async def cmd_departments(message: Message) -> None:
         if not message.from_user:
             return
@@ -142,6 +215,7 @@ def create_bot_router(
         await callback.answer("Preferences saved!")
 
     @router.message(Command("experience"))
+    @router.message(F.text == "🎯 Experience")
     async def cmd_experience(message: Message) -> None:
         if not message.from_user:
             return
@@ -172,7 +246,7 @@ def create_bot_router(
         if callback.message:
             await callback.message.edit_text(
                 f"✅ Experience filter updated to: <b>{html.escape(level)}</b>\n\n"
-                "Use /profile to review all your settings or /latest to see matching jobs."
+                "Tap <b>🔥 Latest Jobs</b> to see matching vacancies!"
             )
         await callback.answer(f"Set to {level}")
 
@@ -192,14 +266,14 @@ def create_bot_router(
                 f"<b>Current reference keywords:</b> {html.escape(current)}\n\n"
                 "To narrow your alerts to specific skills or roles, send:\n"
                 "<code>/keywords python, django, remote</code>\n\n"
-                "To clear keywords and receive all jobs in your department:\n"
+                "To clear keywords:\n"
                 "<code>/keywords clear</code>"
             )
             return
 
         if args.lower() in {"clear", "none", "reset"}:
             await db.update_user_keywords(user.telegram_id, [])
-            await message.answer("✅ Reference keywords cleared. You will receive all jobs matching your department(s) and experience.")
+            await message.answer("✅ Reference keywords cleared.")
             return
 
         kws = [k.strip() for k in args.split(",") if k.strip()][:15]
@@ -207,6 +281,13 @@ def create_bot_router(
         await message.answer(
             f"✅ Reference keywords saved: <code>{html.escape(', '.join(kws))}</code>\n"
             "You'll only be alerted when a matching department job mentions at least one of these terms."
+        )
+
+    @router.message(F.text == "🔍 Search Jobs")
+    async def btn_search_prompt(message: Message) -> None:
+        await message.answer(
+            "Send <code>/search</code> followed by any skill, role, or company.\n"
+            "Example: <code>/search python</code> or <code>/search accountant</code>"
         )
 
     @router.message(Command("search"))
@@ -226,9 +307,14 @@ def create_bot_router(
 
         await message.answer(f"Found <b>{len(jobs)}</b> recent job(s) matching <b>{html.escape(query)}</b>:")
         for job in jobs:
-            await message.answer(format_job_card(job, dept_emojis), disable_web_page_preview=True)
+            await message.answer(
+                format_job_card(job, dept_emojis),
+                disable_web_page_preview=True,
+                reply_markup=build_job_card_buttons(job, web_app_url),
+            )
 
     @router.message(Command("latest"))
+    @router.message(F.text == "🔥 Latest Jobs")
     async def cmd_latest(message: Message) -> None:
         if not message.from_user:
             return
@@ -238,7 +324,10 @@ def create_bot_router(
             full_name=message.from_user.full_name,
         )
         if not user.departments:
-            await message.answer("You haven't registered any preferred departments yet. Use /departments to pick one!")
+            await message.answer(
+                "You haven't registered any preferred departments yet. Tap your department(s) below:",
+                reply_markup=_build_departments_keyboard(all_depts, user.departments),
+            )
             return
 
         jobs = await db.get_latest_jobs_for_user(user, limit=5)
@@ -250,9 +339,14 @@ def create_bot_router(
 
         await message.answer(f"Here are the <b>{len(jobs)}</b> latest jobs matching your profile:")
         for job in jobs:
-            await message.answer(format_job_card(job, dept_emojis), disable_web_page_preview=True)
+            await message.answer(
+                format_job_card(job, dept_emojis),
+                disable_web_page_preview=True,
+                reply_markup=build_job_card_buttons(job, web_app_url),
+            )
 
     @router.message(Command("profile"))
+    @router.message(F.text == "👤 My Profile")
     async def cmd_profile(message: Message) -> None:
         if not message.from_user:
             return
@@ -261,7 +355,19 @@ def create_bot_router(
             username=message.from_user.username,
             full_name=message.from_user.full_name,
         )
-        await message.answer(format_user_profile(user, all_depts))
+        await message.answer(format_user_profile(user, all_depts), reply_markup=main_kb)
+
+    @router.message(F.text == "⏸ Pause / ▶️ Resume")
+    async def btn_toggle_active(message: Message) -> None:
+        if not message.from_user:
+            return
+        user = await db.upsert_user(message.from_user.id, message.from_user.username, message.from_user.full_name)
+        new_state = not user.is_active
+        await db.set_user_active(user.telegram_id, new_state)
+        if new_state:
+            await message.answer("▶️ Automatic job alerts <b>resumed</b>!")
+        else:
+            await message.answer("⏸ Automatic job alerts <b>paused</b>. Tap the button again anytime to resume.")
 
     @router.message(Command("pause"))
     async def cmd_pause(message: Message) -> None:
@@ -280,6 +386,7 @@ def create_bot_router(
         await message.answer("▶️ Automatic job alerts resumed!")
 
     @router.message(Command("channels"))
+    @router.message(F.text == "📢 Channels")
     async def cmd_channels(message: Message) -> None:
         channels = [c for c in load_channels(channels_config_path) if c.enabled]
         if not channels:
@@ -293,18 +400,21 @@ def create_bot_router(
         await message.answer("\n".join(lines))
 
     @router.message(Command("help"))
+    @router.message(F.text == "❓ Help")
     async def cmd_help(message: Message) -> None:
         await message.answer(
-            "<b>Available Commands</b>\n\n"
-            "/start — Welcome & quick department registration\n"
-            "/departments — Pick or update your preferred department(s)\n"
+            "<b>Available Commands & Buttons</b>\n\n"
+            "/start — Open button menu & register departments\n"
+            "/board — Open the visual HTML Job Board inside Telegram\n"
+            "/latest — View latest jobs matching your profile\n"
+            "/departments — Pick or update preferred department(s)\n"
             "/experience — Filter by experience level (Junior, Mid, Senior, Any)\n"
             "/keywords — Set custom reference keywords (e.g. <code>/keywords python, remote</code>)\n"
-            "/latest — View the latest jobs matching your profile\n"
             "/search &lt;term&gt; — Search all indexed jobs by keyword\n"
             "/profile — View your saved preferences\n"
             "/channels — See which Telegram channels are monitored\n"
-            "/pause / /resume — Turn live notifications off or on"
+            "/pause / /resume — Turn live notifications off or on",
+            reply_markup=main_kb,
         )
 
     return router

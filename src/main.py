@@ -3,38 +3,34 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from typing import Optional
 
 import aiohttp
-from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 
-from src.bot import create_bot_router
-from src.classifier import JobClassifier
+from src.bot import BOT_COMMANDS, build_job_card_buttons, create_bot_router
+from src.classifier import JobClassifier, user_matches_job
 from src.config import Settings, load_channels, load_departments, load_settings
-from src.database import Database, user_matches_job
+from src.database import Database
 from src.formatter import format_job_card
 from src.models import ClassifiedJob
 from src.scraper import TelegramWebScraper
+from src.webapp import start_web_server
 
 logger = logging.getLogger(__name__)
 
 
-async def start_health_server() -> web.AppRunner:
-    """Tiny HTTP server so Render's free Web Service detects an open port and stays awake when pinged."""
-    app = web.Application()
-    app.router.add_get("/", lambda _: web.Response(text="Job Bot is running!"))
-    app.router.add_get("/health", lambda _: web.Response(text="OK"))
-
-    runner = web.AppRunner(app)
-    await runner.setup()
-    port = int(os.getenv("PORT", "10000"))
-    site = web.TCPSite(runner, "0.0.0.0", port)
-    await site.start()
-    logger.info("Healthcheck server listening on 0.0.0.0:%s", port)
-    return runner
+def resolve_web_app_url() -> Optional[str]:
+    """Auto-detect HTTPS URL for the Telegram Mini App from WEB_APP_URL or Render's RENDER_EXTERNAL_URL."""
+    base = (os.getenv("WEB_APP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+    if not base:
+        return None
+    if base.endswith("/app"):
+        return base
+    return f"{base}/app"
 
 
 async def notify_matching_users(
@@ -42,6 +38,7 @@ async def notify_matching_users(
     db: Database,
     job: ClassifiedJob,
     dept_emojis: dict[str, str],
+    web_app_url: Optional[str] = None,
 ) -> int:
     if job.job_id is None:
         return 0
@@ -49,6 +46,7 @@ async def notify_matching_users(
     users = await db.get_active_users()
     sent_count = 0
     card_html = format_job_card(job, dept_emojis)
+    reply_markup = build_job_card_buttons(job, web_app_url)
 
     for user in users:
         if not user_matches_job(user, job):
@@ -61,6 +59,7 @@ async def notify_matching_users(
                 chat_id=user.telegram_id,
                 text=card_html,
                 disable_web_page_preview=True,
+                reply_markup=reply_markup,
             )
             await db.record_delivery(user.telegram_id, job.job_id)
             sent_count += 1
@@ -84,6 +83,7 @@ async def run_scrape_cycle(
     classifier: JobClassifier,
     settings: Settings,
     dept_emojis: dict[str, str],
+    web_app_url: Optional[str] = None,
     is_initial_sync: bool = False,
 ) -> tuple[int, int]:
     """Scrape all enabled channels, classify new posts, store them, and alert matching users."""
@@ -130,7 +130,9 @@ async def run_scrape_cycle(
                     )
 
                     if not (is_initial_sync and settings.silent_initial_sync):
-                        total_alerts_sent += await notify_matching_users(bot, db, classified, dept_emojis)
+                        total_alerts_sent += await notify_matching_users(
+                            bot, db, classified, dept_emojis, web_app_url=web_app_url
+                        )
 
                 await db.update_last_message_id(channel.username, max_seen_id)
 
@@ -145,6 +147,7 @@ async def background_scraper_loop(
     classifier: JobClassifier,
     settings: Settings,
     dept_emojis: dict[str, str],
+    web_app_url: Optional[str],
     stop_event: asyncio.Event,
 ) -> None:
     scraper = TelegramWebScraper()
@@ -159,6 +162,7 @@ async def background_scraper_loop(
                 classifier=classifier,
                 settings=settings,
                 dept_emojis=dept_emojis,
+                web_app_url=web_app_url,
                 is_initial_sync=first_run,
             )
             logger.info(
@@ -190,6 +194,9 @@ async def main() -> None:
 
     departments, fallback = load_departments(settings.departments_config_path)
     dept_emojis = {d.name: d.emoji for d in departments + [fallback]}
+    web_app_url = resolve_web_app_url()
+    if web_app_url:
+        logger.info("Telegram Mini App URL detected: %s", web_app_url)
 
     db = Database(settings.database_path)
     await db.connect()
@@ -206,6 +213,8 @@ async def main() -> None:
         token=settings.telegram_bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
+    await bot.set_my_commands(BOT_COMMANDS)
+
     dp = Dispatcher()
     dp.include_router(
         create_bot_router(
@@ -213,10 +222,11 @@ async def main() -> None:
             departments=departments,
             fallback_dept=fallback,
             channels_config_path=settings.channels_config_path,
+            web_app_url=web_app_url,
         )
     )
 
-    health_runner = await start_health_server()
+    web_runner = await start_web_server(db, departments, fallback)
     stop_event = asyncio.Event()
     scraper_task = asyncio.create_task(
         background_scraper_loop(
@@ -225,6 +235,7 @@ async def main() -> None:
             classifier=classifier,
             settings=settings,
             dept_emojis=dept_emojis,
+            web_app_url=web_app_url,
             stop_event=stop_event,
         )
     )
@@ -236,7 +247,7 @@ async def main() -> None:
         stop_event.set()
         scraper_task.cancel()
         await asyncio.gather(scraper_task, return_exceptions=True)
-        await health_runner.cleanup()
+        await web_runner.cleanup()
         await db.close()
         await bot.session.close()
         logger.info("Shutdown complete.")
