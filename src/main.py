@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 
 import aiohttp
+from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -18,6 +20,21 @@ from src.models import ClassifiedJob
 from src.scraper import TelegramWebScraper
 
 logger = logging.getLogger(__name__)
+
+
+async def start_health_server() -> web.AppRunner:
+    """Tiny HTTP server so Render's free Web Service detects an open port and stays awake when pinged."""
+    app = web.Application()
+    app.router.add_get("/", lambda _: web.Response(text="Job Bot is running!"))
+    app.router.add_get("/health", lambda _: web.Response(text="OK"))
+
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.getenv("PORT", "10000"))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    logger.info("Healthcheck server listening on 0.0.0.0:%s", port)
+    return runner
 
 
 async def notify_matching_users(
@@ -199,6 +216,7 @@ async def main() -> None:
         )
     )
 
+    health_runner = await start_health_server()
     stop_event = asyncio.Event()
     scraper_task = asyncio.create_task(
         background_scraper_loop(
@@ -218,6 +236,7 @@ async def main() -> None:
         stop_event.set()
         scraper_task.cancel()
         await asyncio.gather(scraper_task, return_exceptions=True)
+        await health_runner.cleanup()
         await db.close()
         await bot.session.close()
         logger.info("Shutdown complete.")
