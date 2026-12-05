@@ -2,7 +2,7 @@
   "_instructions": "Add public Telegram channel usernames below (with or without '@', or full https://t.me/username links). Set 'enabled' to false to pause a channel without deleting it. This file is reloaded automatically on every scrape cycle.",
   "channels": [
     {
-      "username": "https://t.me/elelanajobsl",
+      "username": "https://t.me/elelanajobs",
       "label": "all jobs",
       "enabled": true,
       "default_department": null
@@ -14,7 +14,7 @@
       "default_department": null
     },
     {
-      "username": "https://t.me/ethio_job_vacancy1",
+      "username": "https://t.me/ethiojobsofficial",
       "label": "Example Remote Jobs",
       "enabled": false,
       "default_department": "IT & Software"
