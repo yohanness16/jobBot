@@ -41,7 +41,7 @@
       "username": "https://t.me/remotejobss",
       "label": "Remote Jobs",
       "enabled": true,
-      "default_department": null
+      "default_department": "Remote Jobs"
     },
     {
       "username": "https://t.me/arifjobs",
@@ -54,6 +54,78 @@
       "label": "Jobs in Ethio",
       "enabled": true,
       "default_department": null
+    },
+    {
+      "username": "https://t.me/ethiojobs2000",
+      "label": "Ethio Jobs Vacancy",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/effoyjobs",
+      "label": "EffoyJobs",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/harmeejobs",
+      "label": "Harmeejobs",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/hahujobs",
+      "label": "HaHuJobs",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/DerejaOfficial",
+      "label": "Dereja Official",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/ethio_ngo_jobs",
+      "label": "Ethio NGO Jobs",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/ethio_jobs",
+      "label": "ETOjobs",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/etjobs",
+      "label": "Ethiopian Job Finder",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/RemoteIT",
+      "label": "Remote IT (Inflow)",
+      "enabled": true,
+      "default_department": "Remote Jobs"
+    },
+    {
+      "username": "https://t.me/remoteok",
+      "label": "Remote OK",
+      "enabled": true,
+      "default_department": "Remote Jobs"
+    },
+    {
+      "username": "https://t.me/remotejobs",
+      "label": "Remote Jobs Global",
+      "enabled": true,
+      "default_department": "Remote Jobs"
+    },
+    {
+      "username": "https://t.me/frontend_remote",
+      "label": "Frontend Remote Jobs",
+      "enabled": true,
+      "default_department": "Remote Jobs"
     }
   ]
 }

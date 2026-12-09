@@ -375,6 +375,32 @@
         "pedagogy",
         "classroom"
       ]
+    },
+    {
+      "id": "remote_jobs",
+      "name": "Remote Jobs",
+      "emoji": "🌍",
+      "strong_keywords": [
+        "fully remote",
+        "100% remote",
+        "work from home",
+        "remote position",
+        "remote job",
+        "remote work",
+        "worldwide remote",
+        "global remote",
+        "anywhere in the world",
+        "remote only",
+        "wfh"
+      ],
+      "keywords": [
+        "remote",
+        "telecommute",
+        "distributed team",
+        "async",
+        "freelance",
+        "work anywhere"
+      ]
     }
   ],
   "fallback_department": {
