@@ -16,7 +16,7 @@
     {
       "username": "https://t.me/ethiojobsofficial",
       "label": "Example Remote Jobs",
-      "enabled": false,
+      "enabled": true,
       "default_department": "IT & Software"
     }
   ]
