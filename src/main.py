@@ -90,6 +90,7 @@ async def notify_department_channel(
     dept_emojis: dict[str, str],
     dept_channels: dict[str, str],
     web_app_url: Optional[str] = None,
+    bot_username: Optional[str] = None,
 ) -> bool:
     """Post a newly classified job to its department's dedicated Telegram channel, if configured."""
     if job.job_id is None:
@@ -103,7 +104,7 @@ async def notify_department_channel(
         return False
 
     card_html = format_job_card(job, dept_emojis)
-    reply_markup = build_channel_job_buttons(job, web_app_url)
+    reply_markup = build_channel_job_buttons(job, web_app_url, bot_username=bot_username)
 
     for attempt in range(2):
         try:
@@ -138,6 +139,7 @@ async def run_scrape_cycle(
     dept_emojis: dict[str, str],
     dept_channels: Optional[dict[str, str]] = None,
     web_app_url: Optional[str] = None,
+    bot_username: Optional[str] = None,
     is_initial_sync: bool = False,
 ) -> tuple[int, int]:
     """Scrape all enabled channels, classify new posts, store them, and alert matching users."""
@@ -213,6 +215,7 @@ async def run_scrape_cycle(
                                 dept_emojis,
                                 dept_channels,
                                 web_app_url=web_app_url,
+                                bot_username=bot_username,
                             )
 
                 await db.update_last_message_id(channel.username, max_seen_id)
@@ -230,6 +233,7 @@ async def background_scraper_loop(
     dept_emojis: dict[str, str],
     dept_channels: dict[str, str],
     web_app_url: Optional[str],
+    bot_username: Optional[str],
     stop_event: asyncio.Event,
 ) -> None:
     scraper = TelegramWebScraper()
@@ -246,6 +250,7 @@ async def background_scraper_loop(
                 dept_emojis=dept_emojis,
                 dept_channels=dept_channels,
                 web_app_url=web_app_url,
+                bot_username=bot_username,
                 is_initial_sync=first_run,
             )
             logger.info(
@@ -303,6 +308,8 @@ async def main() -> None:
         token=settings.telegram_bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
+    me = await bot.get_me()
+    bot_username = me.username
     await bot.set_my_commands(BOT_COMMANDS)
     try:
         await bot.set_my_short_description(short_description=BOT_SHORT_DESCRIPTION)
@@ -318,6 +325,7 @@ async def main() -> None:
             fallback_dept=fallback,
             channels_config_path=settings.channels_config_path,
             web_app_url=web_app_url,
+            bot_username=bot_username,
         )
     )
 
@@ -332,6 +340,7 @@ async def main() -> None:
             dept_emojis=dept_emojis,
             dept_channels=dept_channels,
             web_app_url=web_app_url,
+            bot_username=bot_username,
             stop_event=stop_event,
         )
     )

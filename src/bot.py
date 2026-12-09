@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
@@ -58,6 +59,7 @@ BOT_COMMANDS = [
     BotCommand(command="search", description="Search jobs by keyword"),
     BotCommand(command="profile", description="View your saved profile"),
     BotCommand(command="channels", description="List monitored job channels"),
+    BotCommand(command="invite", description="Invite friends & share the bot"),
     BotCommand(command="pause", description="Pause live job alerts"),
     BotCommand(command="resume", description="Resume live job alerts"),
     BotCommand(command="help", description="Show help & commands"),
@@ -77,7 +79,8 @@ def build_main_keyboard(web_app_url: Optional[str] = None) -> ReplyKeyboardMarku
             row1,
             [KeyboardButton(text="🏢 Departments"), KeyboardButton(text="🎯 Experience")],
             [KeyboardButton(text="👤 My Profile"), KeyboardButton(text="📢 Channels")],
-            [KeyboardButton(text="⏸ Pause / ▶️ Resume"), KeyboardButton(text="❓ Help")],
+            [KeyboardButton(text="🤝 Invite Friends"), KeyboardButton(text="⏸ Pause / ▶️ Resume")],
+            [KeyboardButton(text="❓ Help")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Tap a button or type /search <keyword>...",
@@ -91,12 +94,30 @@ def build_job_card_buttons(job: ClassifiedJob, web_app_url: Optional[str] = None
     return InlineKeyboardMarkup(inline_keyboard=[row])
 
 
-def build_channel_job_buttons(job: ClassifiedJob, web_app_url: Optional[str] = None) -> InlineKeyboardMarkup:
+def build_channel_job_buttons(
+    job: ClassifiedJob,
+    web_app_url: Optional[str] = None,
+    bot_username: Optional[str] = None,
+) -> InlineKeyboardMarkup:
     """Build inline buttons safe for public Telegram channels (URL buttons only; WebAppInfo is not allowed in channels)."""
-    row = [InlineKeyboardButton(text="📩 View Original Post", url=job.post_url)]
+    row1 = [InlineKeyboardButton(text="📩 View Original Post", url=job.post_url)]
     if web_app_url and web_app_url.startswith("https://"):
-        row.append(InlineKeyboardButton(text="🌐 Browse Job Board", url=web_app_url))
-    return InlineKeyboardMarkup(inline_keyboard=[row])
+        row1.append(InlineKeyboardButton(text="🌐 Browse Job Board", url=web_app_url))
+
+    rows = [row1]
+    if bot_username:
+        share_text = quote(f"💼 {job.title} ({job.department}) — Find more jobs on @{bot_username}")
+        share_url = f"https://t.me/share/url?url={quote(job.post_url)}&text={share_text}"
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text="🔔 Get Custom Alerts",
+                    url=f"https://t.me/{bot_username}?start=channel",
+                ),
+                InlineKeyboardButton(text="📤 Share Job", url=share_url),
+            ]
+        )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def _build_departments_keyboard(
@@ -141,6 +162,7 @@ def create_bot_router(
     fallback_dept: DepartmentConfig,
     channels_config_path: Path,
     web_app_url: Optional[str] = None,
+    bot_username: Optional[str] = None,
 ) -> Router:
     router = Router()
     all_depts = departments + [fallback_dept]
@@ -425,6 +447,37 @@ def create_bot_router(
         for c in channels:
             lines.append(f"• {html.escape(c.label)} (<code>@{html.escape(c.username)}</code>)")
         await message.answer("\n".join(lines))
+
+    @router.message(Command("invite"))
+    @router.message(F.text == "🤝 Invite Friends")
+    async def cmd_invite(message: Message) -> None:
+        if not message.from_user:
+            return
+        uname = bot_username or "alljobsfinderbot"
+        invite_url = f"https://t.me/{uname}?start=ref_{message.from_user.id}"
+        share_text = quote(
+            "🔥 I'm using this free Telegram bot that sends real-time Ethiopian & remote job alerts "
+            "filtered by department and experience level! Try it:"
+        )
+        share_url = f"https://t.me/share/url?url={quote(invite_url)}&text={share_text}"
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="📤 Share with Friends", url=share_url)],
+                [
+                    InlineKeyboardButton(text="💻 IT Channel", url="https://t.me/ALLITJOBS9"),
+                    InlineKeyboardButton(text="⚙️ Engineering Channel", url="https://t.me/ALLENGINEERINGJOBS9"),
+                ],
+            ]
+        )
+        await message.answer(
+            "<b>🤝 Invite Friends &amp; Grow the Community</b>\n\n"
+            "Share your personal invite link with classmates, colleagues, or job-hunting groups:\n"
+            f"<code>{html.escape(invite_url)}</code>\n\n"
+            "You can also share our live department channels:\n"
+            "• 💻 <b>IT &amp; Software:</b> @ALLITJOBS9\n"
+            "• ⚙️ <b>Engineering:</b> @ALLENGINEERINGJOBS9",
+            reply_markup=kb,
+        )
 
     @router.message(Command("help"))
     @router.message(F.text == "❓ Help")
