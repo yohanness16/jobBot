@@ -10,6 +10,7 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (
     BotCommand,
     CallbackQuery,
+    FSInputFile,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     KeyboardButton,
@@ -31,22 +32,23 @@ EXPERIENCE_LEVELS = [
     "Senior",
 ]
 
+WELCOME_IMAGE_PATH = Path(__file__).resolve().parent.parent / "assets" / "welcome_banner.jpg"
+
 BOT_SHORT_DESCRIPTION = (
-    "Real-time Ethiopian & remote job alerts, smartly classified by department, "
-    "experience level, and required skills."
+    "Real-time Ethiopian and remote job alerts, filtered by department, experience level, and skills."
 )
 
 BOT_DESCRIPTION = (
-    "💼 Smart Job Aggregator & Alert Bot\n\n"
-    "I monitor top Ethiopian & remote Telegram job channels 24/7, extract job titles, "
-    "experience levels (Entry, Junior, Mid, Senior), skills, and deadlines, and send you "
-    "instant alerts tailored to your field.\n\n"
-    "✨ What I can do:\n"
-    "• Filter by department (IT, Engineering, Finance, Healthcare & more)\n"
-    "• Filter by experience level & custom keywords\n"
-    "• Remove duplicate reposts across channels\n"
-    "• Browse all vacancies in the interactive Job Board\n\n"
-    "Tap Start to choose your departments!"
+    "Job Finder Bot\n\n"
+    "I monitor top Ethiopian and remote job channels around the clock, extract job titles, "
+    "experience levels (Entry, Junior, Mid-Level, Senior), skills, and deadlines, and send you "
+    "alerts tailored to your field.\n\n"
+    "Features:\n"
+    "- Filter by department (IT, Engineering, Finance, Healthcare, Remote & more)\n"
+    "- Filter by experience level and custom keywords\n"
+    "- Automatic duplicate removal across channels\n"
+    "- Interactive Job Board inside Telegram\n\n"
+    "Tap Start to select your departments."
 )
 
 BOT_COMMANDS = [
@@ -179,13 +181,20 @@ def create_bot_router(
             username=message.from_user.username,
             full_name=message.from_user.full_name,
         )
-        await message.answer(
-            f"Hi <b>{html.escape(user.full_name)}</b>! 👋\n\n"
-            "I monitor Telegram job channels, extract requirements, classify listings by department, "
-            "and alert you when a matching job drops.\n\n"
-            "Use the buttons below anytime—or tap your preferred department(s) right now to get started:",
-            reply_markup=main_kb,
+        welcome_text = (
+            f"Welcome, <b>{html.escape(user.full_name)}</b>.\n\n"
+            "I monitor Ethiopian and remote job channels, extract requirements and experience levels, "
+            "and send you alerts that match your profile.\n\n"
+            "Use the menu below anytime, or select your preferred departments now to begin."
         )
+        if WELCOME_IMAGE_PATH.exists():
+            await message.answer_photo(
+                photo=FSInputFile(WELCOME_IMAGE_PATH),
+                caption=welcome_text,
+                reply_markup=main_kb,
+            )
+        else:
+            await message.answer(welcome_text, reply_markup=main_kb)
         await message.answer(
             "<b>Select your preferred department(s):</b>",
             reply_markup=_build_departments_keyboard(all_depts, user.departments),
