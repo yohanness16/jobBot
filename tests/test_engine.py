@@ -194,6 +194,27 @@ class TestJobBotEngine(unittest.TestCase):
 
         asyncio.run(_verify())
 
+    def test_freshness_and_deadline_safeguards(self) -> None:
+        from datetime import datetime, timezone
+
+        from src.classifier import is_deadline_expired, is_post_too_old
+
+        ref_now = datetime(2026, 12, 9, 10, 0, tzinfo=timezone.utc)
+
+        # Age safeguard (7 days)
+        self.assertTrue(is_post_too_old("2026-12-01T10:00:00+00:00", max_age_days=7, now=ref_now))
+        self.assertFalse(is_post_too_old("2026-12-07T10:00:00+00:00", max_age_days=7, now=ref_now))
+        self.assertFalse(is_post_too_old("2026-12-01T10:00:00+00:00", max_age_days=0, now=ref_now))
+
+        # Deadline safeguard
+        self.assertTrue(is_deadline_expired("Dec 5, 2026", now=ref_now))
+        self.assertTrue(is_deadline_expired("2026-12-08", now=ref_now))
+        self.assertTrue(is_deadline_expired("01/12/2026", now=ref_now))
+        self.assertFalse(is_deadline_expired("Dec 9, 2026", now=ref_now))
+        self.assertFalse(is_deadline_expired("Dec 20, 2026", now=ref_now))
+        self.assertFalse(is_deadline_expired("ASAP", now=ref_now))
+        self.assertFalse(is_deadline_expired(None, now=ref_now))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,7 +19,7 @@ from src.bot import (
     build_job_card_buttons,
     create_bot_router,
 )
-from src.classifier import JobClassifier, user_matches_job
+from src.classifier import JobClassifier, is_deadline_expired, is_post_too_old, user_matches_job
 from src.config import Settings, load_channels, load_departments, load_settings
 from src.database import Database
 from src.formatter import format_job_card
@@ -165,8 +165,26 @@ async def run_scrape_cycle(
             if posts:
                 max_seen_id = max(p.message_id for p in posts)
                 for post in posts:
+                    if is_post_too_old(post.posted_at, settings.max_job_age_days):
+                        logger.debug(
+                            "Skipping old post @%s/%s (posted_at=%s)",
+                            channel.username,
+                            post.message_id,
+                            post.posted_at,
+                        )
+                        continue
+
                     classified = await classifier.classify(post)
                     if not classified.is_job_post:
+                        continue
+
+                    if is_deadline_expired(classified.deadline):
+                        logger.debug(
+                            "Skipping expired job @%s/%s (deadline=%s)",
+                            channel.username,
+                            post.message_id,
+                            classified.deadline,
+                        )
                         continue
 
                     job_id = await db.save_job(classified)

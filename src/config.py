@@ -30,6 +30,7 @@ class Settings:
     scrape_interval_seconds: int
     channel_request_delay_seconds: float
     max_posts_per_channel: int
+    max_job_age_days: int
     silent_initial_sync: bool
     database_url: str
     database_path: Path
@@ -57,6 +58,7 @@ def load_settings(env_path: str | Path | None = None) -> Settings:
         scrape_interval_seconds=max(30, int(os.getenv("SCRAPE_INTERVAL_SECONDS", "180"))),
         channel_request_delay_seconds=max(0.5, float(os.getenv("CHANNEL_REQUEST_DELAY_SECONDS", "2.0"))),
         max_posts_per_channel=max(5, int(os.getenv("MAX_POSTS_PER_CHANNEL", "20"))),
+        max_job_age_days=max(0, int(os.getenv("MAX_JOB_AGE_DAYS", "7"))),
         silent_initial_sync=os.getenv("SILENT_INITIAL_SYNC", "true").strip().lower() in {"1", "true", "yes"},
         database_url=os.getenv("DATABASE_URL", "").strip(),
         database_path=Path(os.getenv("DATABASE_PATH", "data/jobs.db")),

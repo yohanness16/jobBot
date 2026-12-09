@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import re
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from src.models import ClassifiedJob, DepartmentConfig, RawPost, UserProfile
@@ -77,6 +78,87 @@ YEARS_RANGE_PATTERN = re.compile(
     r"\b(\d{1,2})\s*(?:[-–—to]+|\+)?\s*(?:(\d{1,2})\s*)?(?:years?|yrs?)\b",
     re.IGNORECASE,
 )
+
+
+def is_post_too_old(
+    posted_at: str,
+    max_age_days: int = 7,
+    now: Optional[datetime] = None,
+) -> bool:
+    """Return True if posted_at is older than max_age_days."""
+    if max_age_days <= 0 or not posted_at:
+        return False
+    ref = now or datetime.now(timezone.utc)
+    if ref.tzinfo is None:
+        ref = ref.replace(tzinfo=timezone.utc)
+    try:
+        dt = datetime.fromisoformat(posted_at.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt < (ref - timedelta(days=max_age_days))
+    except ValueError:
+        return False
+
+
+def _parse_deadline_date(deadline: str, ref_year: int) -> Optional[date]:
+    cleaned = re.sub(r"\b(\d{1,2})(?:st|nd|rd|th)\b", r"\1", deadline, flags=re.IGNORECASE)
+    cleaned = re.sub(r"[,\s]+", " ", cleaned).strip()
+
+    iso_match = re.search(r"\b(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b", cleaned)
+    if iso_match:
+        y, m, d = map(int, iso_match.groups())
+        try:
+            return date(y, m, d)
+        except ValueError:
+            return None
+
+    slash_match = re.search(r"\b(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})\b", cleaned)
+    if slash_match:
+        a, b, y = map(int, slash_match.groups())
+        if y < 100:
+            y += 2000
+        # Prefer DD/MM/YYYY unless second token > 12 (MM/DD/YYYY)
+        day, month = (b, a) if (b > 12 and a <= 12) else (a, b)
+        try:
+            return date(y, month, day)
+        except ValueError:
+            return None
+
+    for fmt in ("%b %d %Y", "%B %d %Y", "%d %b %Y", "%d %B %Y"):
+        m = re.search(
+            r"\b(?:[A-Za-z]{3,9}\s+\d{1,2}\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})\b",
+            cleaned,
+        )
+        if m:
+            try:
+                return datetime.strptime(m.group(0), fmt).date()
+            except ValueError:
+                continue
+
+    for fmt in ("%b %d", "%B %d", "%d %b", "%d %B"):
+        m = re.search(r"\b(?:[A-Za-z]{3,9}\s+\d{1,2}|\d{1,2}\s+[A-Za-z]{3,9})\b", cleaned)
+        if m:
+            try:
+                parsed = datetime.strptime(m.group(0), fmt).date()
+                return parsed.replace(year=ref_year)
+            except ValueError:
+                continue
+
+    return None
+
+
+def is_deadline_expired(
+    deadline: Optional[str],
+    now: Optional[datetime] = None,
+) -> bool:
+    """Return True only when a parsed application deadline date is strictly before today."""
+    if not deadline:
+        return False
+    ref = now or datetime.now(timezone.utc)
+    parsed = _parse_deadline_date(deadline, ref.year)
+    if parsed is None:
+        return False
+    return parsed < ref.date()
 
 
 def compute_content_hash(raw_text: str) -> str:
