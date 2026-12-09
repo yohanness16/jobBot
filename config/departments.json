@@ -4,6 +4,7 @@
       "id": "it_software",
       "name": "IT & Software",
       "emoji": "💻",
+      "broadcast_channel": "@ALLITJOBS9",
       "strong_keywords": [
         "software engineer",
         "software developer",
@@ -84,6 +85,7 @@
       "id": "engineering",
       "name": "Engineering",
       "emoji": "⚙️",
+      "broadcast_channel": "@ALLENGINEERINGJOBS9",
       "strong_keywords": [
         "civil engineer",
         "electrical engineer",

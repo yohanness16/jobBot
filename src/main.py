@@ -11,7 +11,14 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 
-from src.bot import BOT_COMMANDS, build_job_card_buttons, create_bot_router
+from src.bot import (
+    BOT_COMMANDS,
+    BOT_DESCRIPTION,
+    BOT_SHORT_DESCRIPTION,
+    build_channel_job_buttons,
+    build_job_card_buttons,
+    create_bot_router,
+)
 from src.classifier import JobClassifier, user_matches_job
 from src.config import Settings, load_channels, load_departments, load_settings
 from src.database import Database
@@ -76,6 +83,52 @@ async def notify_matching_users(
     return sent_count
 
 
+async def notify_department_channel(
+    bot: Bot,
+    db: Database,
+    job: ClassifiedJob,
+    dept_emojis: dict[str, str],
+    dept_channels: dict[str, str],
+    web_app_url: Optional[str] = None,
+) -> bool:
+    """Post a newly classified job to its department's dedicated Telegram channel, if configured."""
+    if job.job_id is None:
+        return False
+
+    target_channel = dept_channels.get(job.department)
+    if not target_channel:
+        return False
+
+    if await db.has_been_broadcasted(target_channel, job.job_id):
+        return False
+
+    card_html = format_job_card(job, dept_emojis)
+    reply_markup = build_channel_job_buttons(job, web_app_url)
+
+    for attempt in range(2):
+        try:
+            await bot.send_message(
+                chat_id=target_channel,
+                text=card_html,
+                disable_web_page_preview=True,
+                reply_markup=reply_markup,
+            )
+            await db.record_broadcast(target_channel, job.job_id)
+            logger.info("Broadcasted job #%s [%s] to %s", job.job_id, job.department, target_channel)
+            await asyncio.sleep(0.1)
+            return True
+        except TelegramRetryAfter as exc:
+            if attempt == 0:
+                logger.warning("Rate limit broadcasting to %s; sleeping %.1fs", target_channel, exc.retry_after)
+                await asyncio.sleep(exc.retry_after)
+            else:
+                logger.warning("Rate limit persisted broadcasting job %s to %s", job.job_id, target_channel)
+        except Exception as exc:
+            logger.warning("Failed to broadcast job %s to %s: %s", job.job_id, target_channel, exc)
+            return False
+    return False
+
+
 async def run_scrape_cycle(
     bot: Bot,
     db: Database,
@@ -83,6 +136,7 @@ async def run_scrape_cycle(
     classifier: JobClassifier,
     settings: Settings,
     dept_emojis: dict[str, str],
+    dept_channels: Optional[dict[str, str]] = None,
     web_app_url: Optional[str] = None,
     is_initial_sync: bool = False,
 ) -> tuple[int, int]:
@@ -133,6 +187,15 @@ async def run_scrape_cycle(
                         total_alerts_sent += await notify_matching_users(
                             bot, db, classified, dept_emojis, web_app_url=web_app_url
                         )
+                        if dept_channels:
+                            await notify_department_channel(
+                                bot,
+                                db,
+                                classified,
+                                dept_emojis,
+                                dept_channels,
+                                web_app_url=web_app_url,
+                            )
 
                 await db.update_last_message_id(channel.username, max_seen_id)
 
@@ -147,6 +210,7 @@ async def background_scraper_loop(
     classifier: JobClassifier,
     settings: Settings,
     dept_emojis: dict[str, str],
+    dept_channels: dict[str, str],
     web_app_url: Optional[str],
     stop_event: asyncio.Event,
 ) -> None:
@@ -162,6 +226,7 @@ async def background_scraper_loop(
                 classifier=classifier,
                 settings=settings,
                 dept_emojis=dept_emojis,
+                dept_channels=dept_channels,
                 web_app_url=web_app_url,
                 is_initial_sync=first_run,
             )
@@ -194,6 +259,13 @@ async def main() -> None:
 
     departments, fallback = load_departments(settings.departments_config_path)
     dept_emojis = {d.name: d.emoji for d in departments + [fallback]}
+    dept_channels = {
+        d.name: d.broadcast_channel
+        for d in departments + [fallback]
+        if d.broadcast_channel
+    }
+    if dept_channels:
+        logger.info("Department broadcast channels enabled: %s", dept_channels)
     web_app_url = resolve_web_app_url()
     if web_app_url:
         logger.info("Telegram Mini App URL detected: %s", web_app_url)
@@ -214,6 +286,11 @@ async def main() -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     await bot.set_my_commands(BOT_COMMANDS)
+    try:
+        await bot.set_my_short_description(short_description=BOT_SHORT_DESCRIPTION)
+        await bot.set_my_description(description=BOT_DESCRIPTION)
+    except Exception as exc:
+        logger.warning("Could not update bot description: %s", exc)
 
     dp = Dispatcher()
     dp.include_router(
@@ -235,6 +312,7 @@ async def main() -> None:
             classifier=classifier,
             settings=settings,
             dept_emojis=dept_emojis,
+            dept_channels=dept_channels,
             web_app_url=web_app_url,
             stop_event=stop_event,
         )

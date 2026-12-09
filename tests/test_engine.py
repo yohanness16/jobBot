@@ -137,6 +137,63 @@ class TestJobBotEngine(unittest.TestCase):
         self.assertEqual(entry_job.experience_level, "Entry")
         self.assertEqual(entry_job.min_years, 0)
 
+    def test_department_broadcast_channels_and_bot_description(self) -> None:
+        import asyncio
+        import tempfile
+        from unittest.mock import AsyncMock
+
+        from src.bot import BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION
+        from src.database import Database
+        from src.main import notify_department_channel
+        from src.models import ClassifiedJob
+
+        self.assertLessEqual(len(BOT_SHORT_DESCRIPTION), 120)
+        self.assertLessEqual(len(BOT_DESCRIPTION), 512)
+
+        dept_channels = {d.name: d.broadcast_channel for d in self.departments if d.broadcast_channel}
+        self.assertEqual(dept_channels.get("IT & Software"), "@ALLITJOBS9")
+        self.assertEqual(dept_channels.get("Engineering"), "@ALLENGINEERINGJOBS9")
+
+        async def _verify() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                db = Database(Path(tmp) / "test.db")
+                await db.connect()
+                try:
+                    job = ClassifiedJob(
+                        channel_username="src",
+                        channel_label="Source",
+                        message_id=1,
+                        post_url="https://t.me/src/1",
+                        content_hash="hash1",
+                        raw_text="Hiring Python Developer",
+                        title="Python Developer",
+                        department="IT & Software",
+                        experience_level="Junior",
+                        min_years=2,
+                        requirements=["2+ years Python"],
+                        skills=["python"],
+                        location="Addis Ababa",
+                        deadline=None,
+                        posted_at="2026-12-09T08:00:00+00:00",
+                    )
+                    job.job_id = await db.save_job(job)
+
+                    bot = AsyncMock()
+                    emojis = {d.name: d.emoji for d in self.departments}
+
+                    posted_first = await notify_department_channel(bot, db, job, emojis, dept_channels)
+                    self.assertTrue(posted_first)
+                    bot.send_message.assert_awaited_once()
+                    self.assertEqual(bot.send_message.call_args.kwargs["chat_id"], "@ALLITJOBS9")
+
+                    posted_second = await notify_department_channel(bot, db, job, emojis, dept_channels)
+                    self.assertFalse(posted_second)
+                    bot.send_message.assert_awaited_once()
+                finally:
+                    await db.close()
+
+        asyncio.run(_verify())
+
 
 if __name__ == "__main__":
     unittest.main()

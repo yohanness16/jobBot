@@ -19,6 +19,7 @@ class DepartmentConfig:
     emoji: str
     strong_keywords: list[str] = field(default_factory=list)
     keywords: list[str] = field(default_factory=list)
+    broadcast_channel: Optional[str] = None
 
 
 @dataclass(slots=True)

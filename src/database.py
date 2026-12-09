@@ -119,6 +119,15 @@ class Database:
                 last_message_id INTEGER NOT NULL,
                 last_scraped_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS channel_deliveries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                channel_username TEXT NOT NULL,
+                job_id INTEGER NOT NULL,
+                delivered_at TEXT NOT NULL,
+                UNIQUE(channel_username, job_id),
+                FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
+            );
             """
         )
         await self._sqlite_conn.commit()
@@ -176,6 +185,15 @@ class Database:
                 channel_username TEXT PRIMARY KEY,
                 last_message_id BIGINT NOT NULL,
                 last_scraped_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS channel_deliveries (
+                id BIGSERIAL PRIMARY KEY,
+                channel_username TEXT NOT NULL,
+                job_id BIGINT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+                delivered_at TEXT NOT NULL,
+                UNIQUE(channel_username, job_id)
             )
             """,
         ]
@@ -665,5 +683,45 @@ class Database:
         await self._sqlite_conn.execute(
             "INSERT OR IGNORE INTO deliveries (user_id, job_id, delivered_at) VALUES (?, ?, ?)",
             (user_id, job_id, now),
+        )
+        await self._sqlite_conn.commit()
+
+    # ---------- Channel Broadcast Deliveries ----------
+
+    async def has_been_broadcasted(self, channel_username: str, job_id: int) -> bool:
+        if self.is_postgres:
+            async with self._pg_pool.acquire() as conn:
+                val = await conn.fetchval(
+                    "SELECT 1 FROM channel_deliveries WHERE channel_username = $1 AND job_id = $2",
+                    channel_username,
+                    job_id,
+                )
+                return val is not None
+
+        async with self._sqlite_conn.execute(
+            "SELECT 1 FROM channel_deliveries WHERE channel_username = ? AND job_id = ?",
+            (channel_username, job_id),
+        ) as cur:
+            return (await cur.fetchone()) is not None
+
+    async def record_broadcast(self, channel_username: str, job_id: int) -> None:
+        now = _utc_now()
+        if self.is_postgres:
+            async with self._pg_pool.acquire() as conn:
+                await conn.execute(
+                    """
+                    INSERT INTO channel_deliveries (channel_username, job_id, delivered_at)
+                    VALUES ($1, $2, $3)
+                    ON CONFLICT DO NOTHING
+                    """,
+                    channel_username,
+                    job_id,
+                    now,
+                )
+            return
+
+        await self._sqlite_conn.execute(
+            "INSERT OR IGNORE INTO channel_deliveries (channel_username, job_id, delivered_at) VALUES (?, ?, ?)",
+            (channel_username, job_id, now),
         )
         await self._sqlite_conn.commit()

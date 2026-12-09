@@ -101,6 +101,13 @@ def load_channels(path: Path) -> list[ChannelConfig]:
     return channels
 
 
+def _normalize_broadcast_channel(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    username = normalize_channel_username(str(raw))
+    return f"@{username}" if username else None
+
+
 def load_departments(path: Path) -> tuple[list[DepartmentConfig], DepartmentConfig]:
     data = json.loads(path.read_text(encoding="utf-8"))
     departments = [
@@ -110,6 +117,7 @@ def load_departments(path: Path) -> tuple[list[DepartmentConfig], DepartmentConf
             emoji=item.get("emoji", "📌"),
             strong_keywords=[k.lower() for k in item.get("strong_keywords", [])],
             keywords=[k.lower() for k in item.get("keywords", [])],
+            broadcast_channel=_normalize_broadcast_channel(item.get("broadcast_channel")),
         )
         for item in data.get("departments", [])
     ]
@@ -118,5 +126,6 @@ def load_departments(path: Path) -> tuple[list[DepartmentConfig], DepartmentConf
         id=fb["id"],
         name=fb["name"],
         emoji=fb.get("emoji", "📌"),
+        broadcast_channel=_normalize_broadcast_channel(fb.get("broadcast_channel")),
     )
     return departments, fallback

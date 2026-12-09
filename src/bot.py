@@ -30,6 +30,24 @@ EXPERIENCE_LEVELS = [
     "Senior",
 ]
 
+BOT_SHORT_DESCRIPTION = (
+    "Real-time Ethiopian & remote job alerts, smartly classified by department, "
+    "experience level, and required skills."
+)
+
+BOT_DESCRIPTION = (
+    "💼 Smart Job Aggregator & Alert Bot\n\n"
+    "I monitor top Ethiopian & remote Telegram job channels 24/7, extract job titles, "
+    "experience levels (Entry, Junior, Mid, Senior), skills, and deadlines, and send you "
+    "instant alerts tailored to your field.\n\n"
+    "✨ What I can do:\n"
+    "• Filter by department (IT, Engineering, Finance, Healthcare & more)\n"
+    "• Filter by experience level & custom keywords\n"
+    "• Remove duplicate reposts across channels\n"
+    "• Browse all vacancies in the interactive Job Board\n\n"
+    "Tap Start to choose your departments!"
+)
+
 BOT_COMMANDS = [
     BotCommand(command="start", description="Open menu & register departments"),
     BotCommand(command="board", description="Open visual HTML Job Board inside Telegram"),
@@ -70,6 +88,14 @@ def build_job_card_buttons(job: ClassifiedJob, web_app_url: Optional[str] = None
     row = [InlineKeyboardButton(text="📩 View Original Post", url=job.post_url)]
     if web_app_url and web_app_url.startswith("https://"):
         row.append(InlineKeyboardButton(text="🌐 All Jobs", web_app=WebAppInfo(url=web_app_url)))
+    return InlineKeyboardMarkup(inline_keyboard=[row])
+
+
+def build_channel_job_buttons(job: ClassifiedJob, web_app_url: Optional[str] = None) -> InlineKeyboardMarkup:
+    """Build inline buttons safe for public Telegram channels (URL buttons only; WebAppInfo is not allowed in channels)."""
+    row = [InlineKeyboardButton(text="📩 View Original Post", url=job.post_url)]
+    if web_app_url and web_app_url.startswith("https://"):
+        row.append(InlineKeyboardButton(text="🌐 Browse Job Board", url=web_app_url))
     return InlineKeyboardMarkup(inline_keyboard=[row])
 
 
