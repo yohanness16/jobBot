@@ -15,9 +15,45 @@
     },
     {
       "username": "https://t.me/ethiojobsofficial",
-      "label": "Example Remote Jobs",
+      "label": "EthioJobs Official",
       "enabled": true,
-      "default_department": "IT & Software"
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/freelance_ethio",
+      "label": "Freelance Ethio",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/Jobs_for_all1",
+      "label": "Jobs For All",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/MMCYJobs",
+      "label": "MMCY Jobs",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/remotejobss",
+      "label": "Remote Jobs",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/arifjobs",
+      "label": "Arif Jobs",
+      "enabled": true,
+      "default_department": null
+    },
+    {
+      "username": "https://t.me/jobs_in_ethio",
+      "label": "Jobs in Ethio",
+      "enabled": true,
+      "default_department": null
     }
   ]
 }

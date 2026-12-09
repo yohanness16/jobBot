@@ -101,7 +101,10 @@ def user_matches_job(user: UserProfile, job: ClassifiedJob) -> bool:
         return False
 
     if user.experience_level != "Any" and job.experience_level != "Any":
-        if user.experience_level != job.experience_level:
+        if user.experience_level == "Entry / Junior":
+            if job.experience_level not in {"Entry", "Junior", "Entry / Junior"}:
+                return False
+        elif user.experience_level != job.experience_level:
             return False
 
     if user.keywords:
@@ -279,10 +282,20 @@ class JobClassifier:
 
     def _extract_experience(self, text_lower: str) -> tuple[str, Optional[int]]:
         if any(
-            phrase in text_lower
-            for phrase in ("fresh graduate", "0 year", "0-1 year", "no experience", "entry level", "entry-level", "intern", "internship")
+            _keyword_matches(text_lower, phrase)
+            for phrase in (
+                "fresh graduate",
+                "0 year",
+                "0-1 year",
+                "no experience",
+                "entry level",
+                "entry-level",
+                "trainee",
+                "internship",
+                "intern",
+            )
         ):
-            return "Entry / Junior", 0
+            return "Entry", 0
 
         years_found: list[int] = []
         for match in YEARS_RANGE_PATTERN.finditer(text_lower):
@@ -293,18 +306,20 @@ class JobClassifier:
         min_years = min(years_found) if years_found else None
 
         if min_years is not None:
+            if min_years == 0:
+                return "Entry", 0
             if min_years <= 2:
-                return "Entry / Junior", min_years
+                return "Junior", min_years
             if min_years <= 5:
                 return "Mid-Level", min_years
             return "Senior", min_years
 
-        if any(word in text_lower for word in ("senior", "lead ", "principal", "head of", "director", "manager")):
+        if any(_keyword_matches(text_lower, word) for word in ("senior", "sr.", "lead", "principal", "head of", "director", "manager")):
             return "Senior", None
-        if any(word in text_lower for word in ("mid-level", "mid level", "intermediate")):
+        if any(_keyword_matches(text_lower, word) for word in ("mid-level", "mid level", "intermediate")):
             return "Mid-Level", None
-        if "junior" in text_lower:
-            return "Entry / Junior", None
+        if any(_keyword_matches(text_lower, word) for word in ("junior", "jr.")):
+            return "Junior", None
 
         return "Any", None
 
@@ -371,7 +386,7 @@ class JobClassifier:
         prompt = (
             "Analyze this Telegram post and return ONLY valid JSON with these exact keys:\n"
             '{"is_job_post": bool, "title": str, "department": str, '
-            '"experience_level": "Entry / Junior" | "Mid-Level" | "Senior" | "Any", '
+            '"experience_level": "Entry" | "Junior" | "Mid-Level" | "Senior" | "Any", '
             '"min_years": int | null, "requirements": [str], "skills": [str], '
             '"location": str | null, "deadline": str | null}\n\n'
             f"Allowed departments: {json.dumps(dept_names)}\n"
@@ -394,7 +409,7 @@ class JobClassifier:
             if dept not in dept_names:
                 dept = self.fallback.name
             exp = data.get("experience_level", "Any")
-            if exp not in {"Entry / Junior", "Mid-Level", "Senior", "Any"}:
+            if exp not in {"Entry", "Junior", "Mid-Level", "Senior", "Any"}:
                 exp = "Any"
             return ClassifiedJob(
                 channel_username=post.channel_username,

@@ -71,7 +71,7 @@ class TestJobBotEngine(unittest.TestCase):
         self.assertTrue(it_job.is_job_post)
         self.assertEqual(it_job.title, "Backend Python Developer")
         self.assertEqual(it_job.department, "IT & Software")
-        self.assertEqual(it_job.experience_level, "Entry / Junior")
+        self.assertEqual(it_job.experience_level, "Junior")
         self.assertEqual(it_job.min_years, 2)
         self.assertEqual(it_job.location, "Addis Ababa (Hybrid)")
         self.assertEqual(it_job.deadline, "Dec 20, 2026")
@@ -98,7 +98,7 @@ class TestJobBotEngine(unittest.TestCase):
             username="dev",
             full_name="Alex",
             departments=["IT & Software"],
-            experience_level="Entry / Junior",
+            experience_level="Junior",
             keywords=["python"],
             is_active=True,
         )
@@ -108,6 +108,34 @@ class TestJobBotEngine(unittest.TestCase):
         card = format_job_card(it_job, {d.name: d.emoji for d in self.departments})
         self.assertIn("Backend Python Developer", card)
         self.assertIn("What's Needed / Requirements:", card)
+
+    def test_engineering_and_entry_classification(self) -> None:
+        from src.models import RawPost
+
+        elec_post = RawPost(
+            channel_username="ethiojobsofficial",
+            channel_label="EthioJobs",
+            message_id=201,
+            post_url="https://t.me/ethiojobsofficial/201",
+            raw_text="Job Title: Senior Electrician\nRequirements:\n- Diploma in Electrical Engineering\n- 6+ years experience",
+            posted_at="2026-12-09T08:00:00+00:00",
+        )
+        elec_job = self.classifier.classify_with_rules(elec_post)
+        self.assertEqual(elec_job.department, "Engineering")
+        self.assertEqual(elec_job.experience_level, "Senior")
+
+        entry_post = RawPost(
+            channel_username="arifjobs",
+            channel_label="Arif Jobs",
+            message_id=202,
+            post_url="https://t.me/arifjobs/202",
+            raw_text="Position: Graduate Trainee Mechanic\nRequirements:\n- Fresh graduate in Mechanical Engineering\n- 0 years experience",
+            posted_at="2026-12-09T08:00:00+00:00",
+        )
+        entry_job = self.classifier.classify_with_rules(entry_post)
+        self.assertEqual(entry_job.department, "Engineering")
+        self.assertEqual(entry_job.experience_level, "Entry")
+        self.assertEqual(entry_job.min_years, 0)
 
 
 if __name__ == "__main__":

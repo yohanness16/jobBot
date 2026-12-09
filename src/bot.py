@@ -24,7 +24,8 @@ from src.models import ClassifiedJob, DepartmentConfig
 
 EXPERIENCE_LEVELS = [
     "Any",
-    "Entry / Junior",
+    "Entry",
+    "Junior",
     "Mid-Level",
     "Senior",
 ]
@@ -408,7 +409,7 @@ def create_bot_router(
             "/board — Open the visual HTML Job Board inside Telegram\n"
             "/latest — View latest jobs matching your profile\n"
             "/departments — Pick or update preferred department(s)\n"
-            "/experience — Filter by experience level (Junior, Mid, Senior, Any)\n"
+            "/experience — Filter by experience level (Entry, Junior, Mid, Senior, Any)\n"
             "/keywords — Set custom reference keywords (e.g. <code>/keywords python, remote</code>)\n"
             "/search &lt;term&gt; — Search all indexed jobs by keyword\n"
             "/profile — View your saved preferences\n"

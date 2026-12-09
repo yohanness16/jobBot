@@ -776,7 +776,8 @@ HTML_JOB_BOARD = """<!DOCTYPE html>
 
       <div class="exp-row" id="expChips" role="group" aria-label="Experience level filter">
         <button class="exp-chip active" data-exp="Any" type="button">All Levels</button>
-        <button class="exp-chip" data-exp="Entry / Junior" type="button">Entry / Junior</button>
+        <button class="exp-chip" data-exp="Entry" type="button">Entry</button>
+        <button class="exp-chip" data-exp="Junior" type="button">Junior</button>
         <button class="exp-chip" data-exp="Mid-Level" type="button">Mid-Level</button>
         <button class="exp-chip" data-exp="Senior" type="button">Senior</button>
       </div>
