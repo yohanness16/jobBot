@@ -290,6 +290,8 @@ class JobClassifier:
             posted_at=post.posted_at,
             is_job_post=is_job,
             confidence=confidence,
+            apply_url=post.apply_url,
+            is_remote=post.is_remote or (location is not None and "remote" in location.lower()),
         )
 
     def _looks_like_job_post(self, text_lower: str) -> bool:
@@ -493,6 +495,7 @@ class JobClassifier:
             exp = data.get("experience_level", "Any")
             if exp not in {"Entry", "Junior", "Mid-Level", "Senior", "Any"}:
                 exp = "Any"
+            loc = str(data["location"])[:80] if data.get("location") else None
             return ClassifiedJob(
                 channel_username=post.channel_username,
                 channel_label=post.channel_label,
@@ -506,11 +509,13 @@ class JobClassifier:
                 min_years=data.get("min_years") if isinstance(data.get("min_years"), int) else None,
                 requirements=[str(r)[:160] for r in (data.get("requirements") or [])[:5]],
                 skills=[str(s)[:40] for s in (data.get("skills") or [])[:8]],
-                location=str(data["location"])[:80] if data.get("location") else None,
+                location=loc,
                 deadline=str(data["deadline"])[:80] if data.get("deadline") else None,
                 posted_at=post.posted_at,
                 is_job_post=bool(data.get("is_job_post", True)),
                 confidence=0.95,
+                apply_url=post.apply_url,
+                is_remote=post.is_remote or (loc is not None and "remote" in loc.lower()),
             )
         except Exception as exc:
             logger.warning("Gemini classification error for %s: %s", post.post_url, exc)

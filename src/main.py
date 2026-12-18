@@ -20,10 +20,12 @@ from src.bot import (
     create_bot_router,
 )
 from src.classifier import JobClassifier, is_deadline_expired, is_post_too_old, user_matches_job
-from src.config import Settings, load_channels, load_departments, load_settings
+from src.config import Settings, load_channels, load_departments, load_remote_sources, load_settings
 from src.database import Database
 from src.formatter import format_job_card
-from src.models import ClassifiedJob
+from src.link_resolver import resolve_real_job_link
+from src.models import ClassifiedJob, RawPost
+from src.remote_scraper import RemoteSiteScraper
 from src.scraper import TelegramWebScraper
 from src.webapp import start_web_server
 
@@ -130,6 +132,88 @@ async def notify_department_channel(
     return False
 
 
+async def _process_and_store_posts(
+    posts: list[RawPost],
+    session: aiohttp.ClientSession,
+    bot: Bot,
+    db: Database,
+    classifier: JobClassifier,
+    settings: Settings,
+    dept_emojis: dict[str, str],
+    dept_channels: Optional[dict[str, str]],
+    web_app_url: Optional[str],
+    bot_username: Optional[str],
+    is_initial_sync: bool,
+    source_name: str,
+) -> tuple[int, int]:
+    new_jobs_saved = 0
+    total_alerts_sent = 0
+
+    for post in posts:
+        if is_post_too_old(post.posted_at, settings.max_job_age_days):
+            logger.debug(
+                "Skipping old post %s/%s (posted_at=%s)",
+                source_name,
+                post.message_id,
+                post.posted_at,
+            )
+            continue
+
+        classified = await classifier.classify(post)
+        if not classified.is_job_post:
+            continue
+
+        if is_deadline_expired(classified.deadline):
+            logger.debug(
+                "Skipping expired job %s/%s (deadline=%s)",
+                source_name,
+                post.message_id,
+                classified.deadline,
+            )
+            continue
+
+        if settings.resolve_real_job_links and (post.candidate_urls or post.is_remote):
+            resolved = await resolve_real_job_link(
+                session=session,
+                candidate_urls=post.candidate_urls or [post.post_url],
+                post_url=post.post_url if post.is_remote else None,
+            )
+            if resolved:
+                classified.apply_url = resolved
+
+        job_id = await db.save_job(classified)
+        if job_id is None:
+            continue
+
+        new_jobs_saved += 1
+        logger.info(
+            "Saved job #%s [%s | %s%s] from %s: %s",
+            job_id,
+            classified.department,
+            classified.experience_level,
+            " | Remote" if classified.is_remote else "",
+            source_name,
+            classified.title,
+        )
+
+        if not (is_initial_sync and settings.silent_initial_sync):
+            total_alerts_sent += await notify_matching_users(
+                bot, db, classified, dept_emojis, web_app_url=web_app_url
+            )
+            if dept_channels:
+                await notify_department_channel(
+                    bot,
+                    db,
+                    classified,
+                    dept_emojis,
+                    dept_channels,
+                    web_app_url=web_app_url,
+                    bot_username=bot_username,
+                )
+
+    return new_jobs_saved, total_alerts_sent
+
+
 async def run_scrape_cycle(
     bot: Bot,
     db: Database,
@@ -141,18 +225,23 @@ async def run_scrape_cycle(
     web_app_url: Optional[str] = None,
     bot_username: Optional[str] = None,
     is_initial_sync: bool = False,
+    remote_scraper: Optional[RemoteSiteScraper] = None,
 ) -> tuple[int, int]:
-    """Scrape all enabled channels, classify new posts, store them, and alert matching users."""
+    """Scrape enabled Telegram channels and remote job boards, resolve real job links, store, and alert."""
     channels = [c for c in load_channels(settings.channels_config_path) if c.enabled]
-    if not channels:
+    remote_sources = [s for s in load_remote_sources(settings.remote_sources_config_path) if s.enabled]
+
+    if not channels and not remote_sources:
         logger.warning(
-            "No active channels found in %s. Add real public channel usernames to start scraping.",
+            "No active channels or remote sources found in %s / %s.",
             settings.channels_config_path,
+            settings.remote_sources_config_path,
         )
         return 0, 0
 
     new_jobs_saved = 0
     total_alerts_sent = 0
+    r_scraper = remote_scraper or RemoteSiteScraper()
 
     async with aiohttp.ClientSession() as session:
         for channel in channels:
@@ -166,59 +255,49 @@ async def run_scrape_cycle(
 
             if posts:
                 max_seen_id = max(p.message_id for p in posts)
-                for post in posts:
-                    if is_post_too_old(post.posted_at, settings.max_job_age_days):
-                        logger.debug(
-                            "Skipping old post @%s/%s (posted_at=%s)",
-                            channel.username,
-                            post.message_id,
-                            post.posted_at,
-                        )
-                        continue
-
-                    classified = await classifier.classify(post)
-                    if not classified.is_job_post:
-                        continue
-
-                    if is_deadline_expired(classified.deadline):
-                        logger.debug(
-                            "Skipping expired job @%s/%s (deadline=%s)",
-                            channel.username,
-                            post.message_id,
-                            classified.deadline,
-                        )
-                        continue
-
-                    job_id = await db.save_job(classified)
-                    if job_id is None:
-                        continue
-
-                    new_jobs_saved += 1
-                    logger.info(
-                        "Saved job #%s [%s | %s] from @%s: %s",
-                        job_id,
-                        classified.department,
-                        classified.experience_level,
-                        channel.username,
-                        classified.title,
-                    )
-
-                    if not (is_initial_sync and settings.silent_initial_sync):
-                        total_alerts_sent += await notify_matching_users(
-                            bot, db, classified, dept_emojis, web_app_url=web_app_url
-                        )
-                        if dept_channels:
-                            await notify_department_channel(
-                                bot,
-                                db,
-                                classified,
-                                dept_emojis,
-                                dept_channels,
-                                web_app_url=web_app_url,
-                                bot_username=bot_username,
-                            )
-
+                saved, alerts = await _process_and_store_posts(
+                    posts=posts,
+                    session=session,
+                    bot=bot,
+                    db=db,
+                    classifier=classifier,
+                    settings=settings,
+                    dept_emojis=dept_emojis,
+                    dept_channels=dept_channels,
+                    web_app_url=web_app_url,
+                    bot_username=bot_username,
+                    is_initial_sync=is_initial_sync,
+                    source_name=f"@{channel.username}",
+                )
+                new_jobs_saved += saved
+                total_alerts_sent += alerts
                 await db.update_last_message_id(channel.username, max_seen_id)
+
+            await asyncio.sleep(settings.channel_request_delay_seconds)
+
+        for r_source in remote_sources:
+            posts = await r_scraper.fetch_source_posts(
+                session=session,
+                source=r_source,
+                max_posts_override=settings.max_remote_posts_per_source,
+            )
+            if posts:
+                saved, alerts = await _process_and_store_posts(
+                    posts=posts,
+                    session=session,
+                    bot=bot,
+                    db=db,
+                    classifier=classifier,
+                    settings=settings,
+                    dept_emojis=dept_emojis,
+                    dept_channels=dept_channels,
+                    web_app_url=web_app_url,
+                    bot_username=bot_username,
+                    is_initial_sync=is_initial_sync,
+                    source_name=r_source.label,
+                )
+                new_jobs_saved += saved
+                total_alerts_sent += alerts
 
             await asyncio.sleep(settings.channel_request_delay_seconds)
 
@@ -237,6 +316,7 @@ async def background_scraper_loop(
     stop_event: asyncio.Event,
 ) -> None:
     scraper = TelegramWebScraper()
+    remote_scraper = RemoteSiteScraper()
     first_run = (await db.count_jobs()) == 0
 
     while not stop_event.is_set():
@@ -252,6 +332,7 @@ async def background_scraper_loop(
                 web_app_url=web_app_url,
                 bot_username=bot_username,
                 is_initial_sync=first_run,
+                remote_scraper=remote_scraper,
             )
             logger.info(
                 "Scrape cycle finished: %s new unique job(s) saved, %s alert(s) sent.",
@@ -324,12 +405,19 @@ async def main() -> None:
             departments=departments,
             fallback_dept=fallback,
             channels_config_path=settings.channels_config_path,
+            remote_sources_config_path=settings.remote_sources_config_path,
             web_app_url=web_app_url,
             bot_username=bot_username,
         )
     )
 
-    web_runner = await start_web_server(db, departments, fallback)
+    web_runner = await start_web_server(
+        db,
+        departments,
+        fallback,
+        channels_config_path=settings.channels_config_path,
+        remote_sources_config_path=settings.remote_sources_config_path,
+    )
     stop_event = asyncio.Event()
     scraper_task = asyncio.create_task(
         background_scraper_loop(

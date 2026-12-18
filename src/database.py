@@ -86,6 +86,8 @@ class Database:
                 deadline TEXT,
                 posted_at TEXT NOT NULL,
                 created_at TEXT NOT NULL,
+                apply_url TEXT,
+                is_remote INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(channel_username, message_id)
             );
 
@@ -128,8 +130,22 @@ class Database:
                 UNIQUE(channel_username, job_id),
                 FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS user_cvs (
+                telegram_id INTEGER PRIMARY KEY,
+                template TEXT NOT NULL DEFAULT 'ats_classic',
+                cv_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             """
         )
+        # Idempotent migrations for existing SQLite DBs
+        async with self._sqlite_conn.execute("PRAGMA table_info(jobs)") as cur:
+            cols = {row["name"] for row in await cur.fetchall()}
+        if "apply_url" not in cols:
+            await self._sqlite_conn.execute("ALTER TABLE jobs ADD COLUMN apply_url TEXT")
+        if "is_remote" not in cols:
+            await self._sqlite_conn.execute("ALTER TABLE jobs ADD COLUMN is_remote INTEGER NOT NULL DEFAULT 0")
         await self._sqlite_conn.commit()
 
     async def _create_postgres_schema(self) -> None:
@@ -153,9 +169,13 @@ class Database:
                 deadline TEXT,
                 posted_at TEXT NOT NULL,
                 created_at TEXT NOT NULL,
+                apply_url TEXT,
+                is_remote INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(channel_username, message_id)
             )
             """,
+            "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS apply_url TEXT",
+            "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS is_remote INTEGER NOT NULL DEFAULT 0",
             "CREATE INDEX IF NOT EXISTS idx_jobs_department ON jobs(department)",
             "CREATE INDEX IF NOT EXISTS idx_jobs_created_at ON jobs(created_at DESC)",
             """
@@ -194,6 +214,14 @@ class Database:
                 job_id BIGINT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
                 delivered_at TEXT NOT NULL,
                 UNIQUE(channel_username, job_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS user_cvs (
+                telegram_id BIGINT PRIMARY KEY,
+                template TEXT NOT NULL DEFAULT 'ats_classic',
+                cv_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL
             )
             """,
         ]
@@ -263,9 +291,10 @@ class Database:
                     INSERT INTO jobs (
                         channel_username, channel_label, message_id, post_url, content_hash,
                         raw_text, title, department, experience_level, min_years,
-                        requirements_json, skills_json, location, deadline, posted_at, created_at
+                        requirements_json, skills_json, location, deadline, posted_at, created_at,
+                        apply_url, is_remote
                     ) VALUES (
-                        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
+                        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18
                     )
                     ON CONFLICT DO NOTHING
                     RETURNING id
@@ -286,6 +315,8 @@ class Database:
                     job.deadline,
                     job.posted_at,
                     now,
+                    job.apply_url,
+                    1 if job.is_remote else 0,
                 )
                 if new_id is None:
                     return None
@@ -300,8 +331,9 @@ class Database:
                 INSERT INTO jobs (
                     channel_username, channel_label, message_id, post_url, content_hash,
                     raw_text, title, department, experience_level, min_years,
-                    requirements_json, skills_json, location, deadline, posted_at, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    requirements_json, skills_json, location, deadline, posted_at, created_at,
+                    apply_url, is_remote
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     job.channel_username,
@@ -320,6 +352,8 @@ class Database:
                     job.deadline,
                     job.posted_at,
                     now,
+                    job.apply_url,
+                    1 if job.is_remote else 0,
                 ),
             )
             await self._sqlite_conn.commit()
@@ -329,6 +363,9 @@ class Database:
             return None
 
     def _row_to_job(self, row: Any) -> ClassifiedJob:
+        keys = row.keys() if hasattr(row, "keys") else []
+        apply_url = row["apply_url"] if "apply_url" in keys else None
+        is_remote_raw = row["is_remote"] if "is_remote" in keys else 0
         return ClassifiedJob(
             job_id=int(row["id"]),
             channel_username=row["channel_username"],
@@ -346,6 +383,8 @@ class Database:
             location=row["location"],
             deadline=row["deadline"],
             posted_at=row["posted_at"],
+            apply_url=apply_url,
+            is_remote=bool(is_remote_raw),
         )
 
     async def search_jobs(
@@ -402,6 +441,7 @@ class Database:
         department: Optional[str] = None,
         experience_level: Optional[str] = None,
         query: Optional[str] = None,
+        remote_only: Optional[bool] = None,
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[list[ClassifiedJob], int]:
@@ -415,6 +455,10 @@ class Database:
             if experience_level:
                 params.append(experience_level)
                 where_clauses.append(f"experience_level = ${len(params)}")
+            if remote_only is True:
+                where_clauses.append("(is_remote = 1 OR department = 'Remote Jobs' OR LOWER(COALESCE(location, '')) LIKE '%remote%')")
+            elif remote_only is False:
+                where_clauses.append("is_remote = 0")
             if query:
                 params.append(f"%{query.strip()}%")
                 idx = len(params)
@@ -443,6 +487,10 @@ class Database:
         if experience_level:
             where_clauses.append("experience_level = ?")
             params.append(experience_level)
+        if remote_only is True:
+            where_clauses.append("(is_remote = 1 OR department = 'Remote Jobs' OR LOWER(COALESCE(location, '')) LIKE '%remote%')")
+        elif remote_only is False:
+            where_clauses.append("is_remote = 0")
         if query:
             like = f"%{query.strip()}%"
             where_clauses.append("(title LIKE ? OR raw_text LIKE ? OR skills_json LIKE ? OR department LIKE ?)")
@@ -725,3 +773,62 @@ class Database:
             (channel_username, job_id, now),
         )
         await self._sqlite_conn.commit()
+
+    # ---------- User CVs ----------
+
+    async def save_user_cv(self, telegram_id: int, cv_data: dict[str, Any], template: str = "ats_classic") -> None:
+        payload = json.dumps(cv_data, ensure_ascii=False)
+        now = _utc_now()
+        if self.is_postgres:
+            async with self._pg_pool.acquire() as conn:
+                await conn.execute(
+                    """
+                    INSERT INTO user_cvs (telegram_id, template, cv_json, updated_at)
+                    VALUES ($1, $2, $3, $4)
+                    ON CONFLICT(telegram_id) DO UPDATE SET
+                        template = EXCLUDED.template,
+                        cv_json = EXCLUDED.cv_json,
+                        updated_at = EXCLUDED.updated_at
+                    """,
+                    telegram_id,
+                    template,
+                    payload,
+                    now,
+                )
+            return
+
+        await self._sqlite_conn.execute(
+            """
+            INSERT INTO user_cvs (telegram_id, template, cv_json, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(telegram_id) DO UPDATE SET
+                template = excluded.template,
+                cv_json = excluded.cv_json,
+                updated_at = excluded.updated_at
+            """,
+            (telegram_id, template, payload, now),
+        )
+        await self._sqlite_conn.commit()
+
+    async def get_user_cv(self, telegram_id: int) -> Optional[dict[str, Any]]:
+        if self.is_postgres:
+            async with self._pg_pool.acquire() as conn:
+                row = await conn.fetchrow("SELECT template, cv_json, updated_at FROM user_cvs WHERE telegram_id = $1", telegram_id)
+                if not row:
+                    return None
+                data = json.loads(row["cv_json"])
+                data["template"] = row["template"]
+                data["updated_at"] = row["updated_at"]
+                return data
+
+        async with self._sqlite_conn.execute(
+            "SELECT template, cv_json, updated_at FROM user_cvs WHERE telegram_id = ?",
+            (telegram_id,),
+        ) as cur:
+            row = await cur.fetchone()
+            if not row:
+                return None
+            data = json.loads(row["cv_json"])
+            data["template"] = row["template"]
+            data["updated_at"] = row["updated_at"]
+            return data

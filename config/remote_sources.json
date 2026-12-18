@@ -1,0 +1,60 @@
+{
+  "_instructions": "Remote job boards scraped directly from their public feeds/APIs instead of noisy Telegram remote channels. Each source caps max_posts per cycle so remote listings stay high-signal and never flood the feed.",
+  "sources": [
+    {
+      "id": "weworkremotely",
+      "label": "We Work Remotely",
+      "type": "rss",
+      "url": "https://weworkremotely.com/remote-jobs.rss",
+      "enabled": true,
+      "max_posts": 10,
+      "default_department": "Remote Jobs"
+    },
+    {
+      "id": "djinni_remote",
+      "label": "Djinni Remote",
+      "type": "djinni",
+      "url": "https://djinni.co/jobs/rss/?employment=remote",
+      "fallback_url": "https://djinni.co/jobs/?employment=remote",
+      "enabled": true,
+      "max_posts": 10,
+      "default_department": "IT & Software"
+    },
+    {
+      "id": "remotive",
+      "label": "Remotive",
+      "type": "remotive",
+      "url": "https://remotive.com/api/remote-jobs?limit=12",
+      "enabled": true,
+      "max_posts": 10,
+      "default_department": "Remote Jobs"
+    },
+    {
+      "id": "jobicy",
+      "label": "Jobicy",
+      "type": "jobicy",
+      "url": "https://jobicy.com/api/v2/remote-jobs?count=12",
+      "enabled": true,
+      "max_posts": 8,
+      "default_department": "Remote Jobs"
+    },
+    {
+      "id": "arbeitnow",
+      "label": "Arbeitnow Remote",
+      "type": "arbeitnow",
+      "url": "https://www.arbeitnow.com/api/job-board-api",
+      "enabled": true,
+      "max_posts": 8,
+      "default_department": "Remote Jobs"
+    },
+    {
+      "id": "remoteok",
+      "label": "Remote OK",
+      "type": "remoteok",
+      "url": "https://remoteok.com/api",
+      "enabled": true,
+      "max_posts": 8,
+      "default_department": "Remote Jobs"
+    }
+  ]
+}

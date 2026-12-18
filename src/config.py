@@ -8,7 +8,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from src.models import ChannelConfig, DepartmentConfig
+from src.models import ChannelConfig, DepartmentConfig, RemoteSourceConfig
 
 
 def normalize_channel_username(raw: str) -> str:
@@ -35,7 +35,10 @@ class Settings:
     database_url: str
     database_path: Path
     channels_config_path: Path
+    remote_sources_config_path: Path
     departments_config_path: Path
+    max_remote_posts_per_source: int
+    resolve_real_job_links: bool
     log_level: str
 
 
@@ -63,7 +66,10 @@ def load_settings(env_path: str | Path | None = None) -> Settings:
         database_url=os.getenv("DATABASE_URL", "").strip(),
         database_path=Path(os.getenv("DATABASE_PATH", "data/jobs.db")),
         channels_config_path=Path(os.getenv("CHANNELS_CONFIG_PATH", "config/channels.json")),
+        remote_sources_config_path=Path(os.getenv("REMOTE_SOURCES_CONFIG_PATH", "config/remote_sources.json")),
         departments_config_path=Path(os.getenv("DEPARTMENTS_CONFIG_PATH", "config/departments.json")),
+        max_remote_posts_per_source=max(1, int(os.getenv("MAX_REMOTE_POSTS_PER_SOURCE", "10"))),
+        resolve_real_job_links=os.getenv("RESOLVE_REAL_JOB_LINKS", "true").strip().lower() in {"1", "true", "yes"},
         log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper(),
     )
 
@@ -101,6 +107,36 @@ def load_channels(path: Path) -> list[ChannelConfig]:
             )
         )
     return channels
+
+
+def load_remote_sources(path: Path) -> list[RemoteSourceConfig]:
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    raw_items = data.get("sources", []) if isinstance(data, dict) else data
+    sources: list[RemoteSourceConfig] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        source_id = str(item.get("id", "")).strip().lower()
+        url = str(item.get("url", "")).strip()
+        if not source_id or not url or source_id in seen:
+            continue
+        seen.add(source_id)
+        sources.append(
+            RemoteSourceConfig(
+                id=source_id,
+                label=str(item.get("label") or source_id).strip(),
+                source_type=str(item.get("type") or "rss").strip().lower(),
+                url=url,
+                fallback_url=str(item.get("fallback_url") or "").strip() or None,
+                enabled=bool(item.get("enabled", True)),
+                max_posts=max(1, int(item.get("max_posts", 10))),
+                default_department=item.get("default_department") or "Remote Jobs",
+            )
+        )
+    return sources
 
 
 def _normalize_broadcast_channel(raw: str | None) -> str | None:

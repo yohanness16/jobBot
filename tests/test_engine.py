@@ -215,6 +215,277 @@ class TestJobBotEngine(unittest.TestCase):
         self.assertFalse(is_deadline_expired("ASAP", now=ref_now))
         self.assertFalse(is_deadline_expired(None, now=ref_now))
 
+    def test_remote_channels_removed_and_remote_sites_configured(self) -> None:
+        from src.config import load_channels, load_remote_sources
+
+        root = Path(__file__).resolve().parent.parent
+        channels = load_channels(root / "config" / "channels.json")
+        usernames = {c.username.lower() for c in channels}
+        for removed in ("remotejobss", "remoteit", "remoteok", "remotejobs", "frontend_remote"):
+            self.assertNotIn(removed, usernames)
+
+        remote_sources = load_remote_sources(root / "config" / "remote_sources.json")
+        source_ids = {s.id for s in remote_sources if s.enabled}
+        self.assertIn("weworkremotely", source_ids)
+        self.assertIn("djinni_remote", source_ids)
+        self.assertIn("remotive", source_ids)
+
+    def test_remote_scrapers_rss_djinni_remotive(self) -> None:
+        from src.models import RemoteSourceConfig
+        from src.remote_scraper import parse_djinni_html, parse_remotive_json, parse_rss_feed
+
+        wwr_rss = """<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0"><channel>
+          <item>
+            <title>Acme Labs: Senior Python Engineer</title>
+            <link>https://weworkremotely.com/remote-jobs/acme-senior-python</link>
+            <guid>https://weworkremotely.com/remote-jobs/acme-senior-python</guid>
+            <pubDate>Thu, 18 Dec 2026 10:00:00 +0000</pubDate>
+            <region>Anywhere in the World</region>
+            <category>Full-Stack Programming</category>
+            <description><![CDATA[<p>Build Python &amp; PostgreSQL APIs. <a href="https://boards.greenhouse.io/acme/jobs/123">Apply Here</a></p>]]></description>
+          </item>
+        </channel></rss>"""
+        wwr_src = RemoteSourceConfig(id="weworkremotely", label="We Work Remotely", source_type="rss", url="https://weworkremotely.com/remote-jobs.rss")
+        posts = parse_rss_feed(wwr_rss, wwr_src, limit=5)
+        self.assertEqual(len(posts), 1)
+        self.assertTrue(posts[0].is_remote)
+        self.assertEqual(posts[0].apply_url, "https://boards.greenhouse.io/acme/jobs/123")
+        self.assertIn("Senior Python Engineer", posts[0].raw_text)
+
+        djinni_html = """
+        <li id="job-item-991">
+          <a class="job-item__title-link" href="/jobs/991-python-backend/">Python Backend Engineer</a>
+          <div class="job-item__description">Django, FastAPI, AWS remote role</div>
+        </li>"""
+        djinni_src = RemoteSourceConfig(id="djinni_remote", label="Djinni Remote", source_type="djinni", url="https://djinni.co/jobs/rss/?employment=remote")
+        d_posts = parse_djinni_html(djinni_html, djinni_src, limit=5)
+        self.assertEqual(len(d_posts), 1)
+        self.assertEqual(d_posts[0].post_url, "https://djinni.co/jobs/991-python-backend/")
+
+        rem_src = RemoteSourceConfig(id="remotive", label="Remotive", source_type="remotive", url="https://remotive.com/api/remote-jobs")
+        r_posts = parse_remotive_json(
+            {
+                "jobs": [
+                    {
+                        "id": 55,
+                        "title": "DevOps Engineer",
+                        "company_name": "CloudCo",
+                        "url": "https://remotive.com/remote-jobs/devops/devops-engineer-55",
+                        "candidate_required_location": "Worldwide",
+                        "category": "DevOps / Sysadmin",
+                        "tags": ["docker", "kubernetes"],
+                        "publication_date": "2026-12-18T08:00:00Z",
+                        "description": "<p>Manage Kubernetes clusters.</p>",
+                    }
+                ]
+            },
+            rem_src,
+            limit=5,
+        )
+        self.assertEqual(len(r_posts), 1)
+        self.assertTrue(r_posts[0].is_remote)
+
+    def test_link_resolver_extract_and_ssrf_guard(self) -> None:
+        import asyncio
+        from src.link_resolver import extract_apply_url_from_html, extract_candidate_urls, is_safe_public_url, resolve_real_job_link
+
+        self.assertFalse(is_safe_public_url("http://127.0.0.1:8080/admin"))
+        self.assertFalse(is_safe_public_url("http://localhost/test"))
+        self.assertFalse(is_safe_public_url("ftp://example.com/file"))
+        self.assertTrue(is_safe_public_url("https://boards.greenhouse.io/company/jobs/1"))
+
+        candidates = extract_candidate_urls(
+            "Join @channel https://t.me/somechannel Apply via https://bit.ly/3xyz or https://boards.greenhouse.io/acme/jobs/77."
+        )
+        self.assertEqual(candidates[0], "https://boards.greenhouse.io/acme/jobs/77")
+
+        wrapper_html = """
+        <html><body>
+          <a href="https://twitter.com/intent/tweet?url=x">Share</a>
+          <a id="job-cta-apply" href="https://jobs.lever.co/acme/999">Apply for this position</a>
+        </body></html>"""
+        self.assertEqual(
+            extract_apply_url_from_html(wrapper_html, "https://weworkremotely.com/remote-jobs/acme"),
+            "https://jobs.lever.co/acme/999",
+        )
+
+        class FakeResp:
+            def __init__(self, url: str, body: str) -> None:
+                self.url = url
+                self._body = body.encode("utf-8")
+                self.headers = {"Content-Type": "text/html"}
+
+            async def __aenter__(self) -> "FakeResp":
+                return self
+
+            async def __aexit__(self, *args: object) -> None:
+                return None
+
+            class _Content:
+                def __init__(self, raw: bytes) -> None:
+                    self._raw = raw
+
+                async def read(self, _: int) -> bytes:
+                    return self._raw
+
+            @property
+            def content(self) -> "_Content":
+                return self._Content(self._body)
+
+        class FakeSession:
+            def get(self, url: str, **_: object) -> FakeResp:
+                if "bit.ly" in url:
+                    return FakeResp("https://weworkremotely.com/remote-jobs/acme", wrapper_html)
+                return FakeResp("https://jobs.lever.co/acme/999", "<html><body>Lever Application Form</body></html>")
+
+        resolved = asyncio.run(resolve_real_job_link(FakeSession(), ["https://bit.ly/abc"]))
+        self.assertEqual(resolved, "https://jobs.lever.co/acme/999")
+
+    def test_cv_pdf_generation_and_ats_analyzer(self) -> None:
+        from src.cv_pdf import analyze_cv_ats, generate_cv_pdf
+
+        sample_cv = {
+            "template": "ats_classic",
+            "target_role": "Backend Python Engineer",
+            "personal": {
+                "full_name": "Abebe Kebede",
+                "headline": "Backend Python Engineer",
+                "email": "abebe@example.com",
+                "phone": "+251911223344",
+                "location": "Addis Ababa, Ethiopia",
+                "linkedin": "linkedin.com/in/abebe",
+            },
+            "summary": "Backend engineer with 4 years of experience building scalable Python, Django, and PostgreSQL services for fintech and job platforms.",
+            "experiences": [
+                {
+                    "title": "Software Engineer",
+                    "company": "EthioPay",
+                    "location": "Addis Ababa",
+                    "start_date": "Jan 2023",
+                    "end_date": "Present",
+                    "is_current": True,
+                    "bullets": [
+                        "Engineered FastAPI microservices handling 50k+ daily requests.",
+                        "Reduced SQL query latency by 42% through indexing.",
+                    ],
+                },
+                {
+                    "title": "Junior Developer",
+                    "company": "AddisSoft",
+                    "location": "Remote",
+                    "start_date": "Jun 2021",
+                    "end_date": "Dec 2022",
+                    "is_current": False,
+                    "bullets": ["Built automated Docker CI pipelines and REST endpoints."],
+                },
+            ],
+            "education": [
+                {
+                    "degree": "BSc in Computer Science",
+                    "school": "Addis Ababa University",
+                    "start_date": "Oct 2017",
+                    "end_date": "Jul 2021",
+                }
+            ],
+            "skills": ["Python", "Django", "FastAPI", "PostgreSQL", "Docker"],
+            "certifications": ["AWS Cloud Practitioner"],
+            "languages": ["English", "Amharic"],
+        }
+
+        analysis = analyze_cv_ats(sample_cv, target_keywords=["Python", "Docker", "Kubernetes"])
+        self.assertEqual(analysis["score"], 100)
+        self.assertEqual(analysis["keyword_match_pct"], 67)
+        self.assertIn("Kubernetes", analysis["missing_keywords"])
+
+        for tpl in ("ats_classic", "modern_minimal", "executive_tech"):
+            sample_cv["template"] = tpl
+            pdf_bytes = generate_cv_pdf(sample_cv)
+            self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4"))
+            self.assertTrue(pdf_bytes.rstrip().endswith(b"%%EOF"))
+            self.assertIn(b"Abebe Kebede", pdf_bytes)
+            self.assertIn(b"EthioPay", pdf_bytes)
+            self.assertIn(b"Jan 2023 - Present", pdf_bytes)
+
+    def test_web_app_endpoints_and_db_cv_storage(self) -> None:
+        import asyncio
+        import tempfile
+        from aiohttp.test_utils import TestClient, TestServer
+        from src.database import Database
+        from src.models import ClassifiedJob
+        from src.webapp import create_web_app
+
+        async def _verify() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                db = Database(Path(tmp) / "test.db")
+                await db.connect()
+                try:
+                    job = ClassifiedJob(
+                        channel_username="remote_weworkremotely",
+                        channel_label="We Work Remotely",
+                        message_id=9001,
+                        post_url="https://weworkremotely.com/remote-jobs/test",
+                        apply_url="https://boards.greenhouse.io/test/jobs/1",
+                        is_remote=True,
+                        content_hash="remote_hash_1",
+                        raw_text="Senior Python Developer Remote",
+                        title="Senior Python Developer",
+                        department="IT & Software",
+                        experience_level="Senior",
+                        min_years=5,
+                        requirements=["5+ yrs Python"],
+                        skills=["python", "docker"],
+                        location="Worldwide Remote",
+                        deadline=None,
+                        posted_at="2026-12-18T08:00:00+00:00",
+                    )
+                    await db.save_job(job)
+
+                    await db.save_user_cv(42, {"personal": {"full_name": "Sara Tesfaye"}, "skills": ["Python"]}, template="modern_minimal")
+                    saved_cv = await db.get_user_cv(42)
+                    self.assertIsNotNone(saved_cv)
+                    assert saved_cv is not None
+                    self.assertEqual(saved_cv["template"], "modern_minimal")
+
+                    root = Path(__file__).resolve().parent.parent
+                    app = create_web_app(
+                        db,
+                        self.departments,
+                        self.fallback,
+                        channels_config_path=root / "config" / "channels.json",
+                        remote_sources_config_path=root / "config" / "remote_sources.json",
+                    )
+                    async with TestClient(TestServer(app)) as client:
+                        r_home = await client.get("/app")
+                        self.assertEqual(r_home.status, 200)
+                        html_body = await r_home.text()
+                        self.assertIn("ATS CV Studio", html_body)
+
+                        r_jobs = await client.get("/api/jobs?scope=remote")
+                        self.assertEqual(r_jobs.status, 200)
+                        jobs_data = await r_jobs.json()
+                        self.assertEqual(jobs_data["total"], 1)
+                        self.assertEqual(jobs_data["jobs"][0]["apply_url"], "https://boards.greenhouse.io/test/jobs/1")
+                        self.assertTrue(jobs_data["jobs"][0]["is_remote"])
+
+                        r_src = await client.get("/api/sources")
+                        self.assertEqual(r_src.status, 200)
+                        src_data = await r_src.json()
+                        self.assertGreaterEqual(len(src_data["remote_sources"]), 3)
+
+                        r_pdf = await client.post(
+                            "/api/cv/pdf",
+                            json={"template": "ats_classic", "personal": {"full_name": "Sara Tesfaye"}, "skills": ["Python"]},
+                        )
+                        self.assertEqual(r_pdf.status, 200)
+                        self.assertEqual(r_pdf.headers.get("Content-Type"), "application/pdf")
+                        pdf_data = await r_pdf.read()
+                        self.assertTrue(pdf_data.startswith(b"%PDF-1.4"))
+                finally:
+                    await db.close()
+
+        asyncio.run(_verify())
+
 
 if __name__ == "__main__":
     unittest.main()

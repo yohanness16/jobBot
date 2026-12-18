@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Optional
 
 from bs4 import BeautifulSoup
 
+from src.link_resolver import extract_candidate_urls
 from src.models import ChannelConfig, RawPost
 
 if TYPE_CHECKING:
@@ -49,6 +50,16 @@ def parse_channel_html(
         if not text_div:
             continue
 
+        anchor_urls: list[str] = []
+        for a_tag in text_div.find_all("a", href=True):
+            href = str(a_tag.get("href") or "").strip()
+            if href.startswith("http"):
+                anchor_urls.append(href)
+        for btn_tag in msg_div.select("a.tgme_widget_message_inline_button[href]"):
+            href = str(btn_tag.get("href") or "").strip()
+            if href.startswith("http"):
+                anchor_urls.append(href)
+
         for br in text_div.find_all("br"):
             br.replace_with("\n")
 
@@ -70,6 +81,8 @@ def parse_channel_html(
             else f"https://t.me/{channel.username}/{msg_id}"
         )
 
+        candidates = extract_candidate_urls(raw_text, extra_urls=anchor_urls)
+
         posts.append(
             RawPost(
                 channel_username=channel.username,
@@ -79,6 +92,9 @@ def parse_channel_html(
                 raw_text=raw_text,
                 posted_at=posted_at,
                 default_department=channel.default_department,
+                apply_url=candidates[0] if candidates else None,
+                candidate_urls=candidates,
+                is_remote=False,
             )
         )
 

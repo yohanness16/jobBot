@@ -19,7 +19,8 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-from src.config import load_channels
+from src.config import load_channels, load_remote_sources
+from src.cv_bot import create_cv_router
 from src.database import Database
 from src.formatter import format_job_card, format_user_profile
 from src.models import ClassifiedJob, DepartmentConfig
@@ -54,6 +55,7 @@ BOT_DESCRIPTION = (
 BOT_COMMANDS = [
     BotCommand(command="start", description="Open menu & register departments"),
     BotCommand(command="board", description="Open visual HTML Job Board inside Telegram"),
+    BotCommand(command="cv", description="Build & download an ATS or Modern CV PDF"),
     BotCommand(command="latest", description="Latest jobs matching your profile"),
     BotCommand(command="departments", description="Choose preferred department(s)"),
     BotCommand(command="experience", description="Filter by experience level"),
@@ -79,10 +81,10 @@ def build_main_keyboard(web_app_url: Optional[str] = None) -> ReplyKeyboardMarku
     return ReplyKeyboardMarkup(
         keyboard=[
             row1,
-            [KeyboardButton(text="🏢 Departments"), KeyboardButton(text="🎯 Experience")],
-            [KeyboardButton(text="👤 My Profile"), KeyboardButton(text="📢 Channels")],
-            [KeyboardButton(text="🤝 Invite Friends"), KeyboardButton(text="⏸ Pause / ▶️ Resume")],
-            [KeyboardButton(text="❓ Help")],
+            [KeyboardButton(text="📄 ATS CV Maker"), KeyboardButton(text="🏢 Departments")],
+            [KeyboardButton(text="🎯 Experience"), KeyboardButton(text="👤 My Profile")],
+            [KeyboardButton(text="📢 Channels"), KeyboardButton(text="🤝 Invite Friends")],
+            [KeyboardButton(text="⏸ Pause / ▶️ Resume"), KeyboardButton(text="❓ Help")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Tap a button or type /search <keyword>...",
@@ -90,7 +92,12 @@ def build_main_keyboard(web_app_url: Optional[str] = None) -> ReplyKeyboardMarku
 
 
 def build_job_card_buttons(job: ClassifiedJob, web_app_url: Optional[str] = None) -> InlineKeyboardMarkup:
-    row = [InlineKeyboardButton(text="📩 View Original Post", url=job.post_url)]
+    row: list[InlineKeyboardButton] = []
+    if job.apply_url and job.apply_url != job.post_url:
+        row.append(InlineKeyboardButton(text="🚀 Apply Direct", url=job.apply_url))
+        row.append(InlineKeyboardButton(text="📩 Source Post", url=job.post_url))
+    else:
+        row.append(InlineKeyboardButton(text="📩 View Original Post", url=job.post_url))
     if web_app_url and web_app_url.startswith("https://"):
         row.append(InlineKeyboardButton(text="🌐 All Jobs", web_app=WebAppInfo(url=web_app_url)))
     return InlineKeyboardMarkup(inline_keyboard=[row])
@@ -102,7 +109,12 @@ def build_channel_job_buttons(
     bot_username: Optional[str] = None,
 ) -> InlineKeyboardMarkup:
     """Build inline buttons safe for public Telegram channels (URL buttons only; WebAppInfo is not allowed in channels)."""
-    row1 = [InlineKeyboardButton(text="📩 View Original Post", url=job.post_url)]
+    row1: list[InlineKeyboardButton] = []
+    if job.apply_url and job.apply_url != job.post_url:
+        row1.append(InlineKeyboardButton(text="🚀 Apply Direct", url=job.apply_url))
+        row1.append(InlineKeyboardButton(text="📩 Source Post", url=job.post_url))
+    else:
+        row1.append(InlineKeyboardButton(text="📩 View Original Post", url=job.post_url))
     if web_app_url and web_app_url.startswith("https://"):
         row1.append(InlineKeyboardButton(text="🌐 Browse Job Board", url=web_app_url))
 
@@ -165,8 +177,10 @@ def create_bot_router(
     channels_config_path: Path,
     web_app_url: Optional[str] = None,
     bot_username: Optional[str] = None,
+    remote_sources_config_path: Optional[Path] = None,
 ) -> Router:
     router = Router()
+    router.include_router(create_cv_router(db=db, web_app_url=web_app_url))
     all_depts = departments + [fallback_dept]
     dept_by_id = {d.id: d for d in all_depts}
     dept_emojis = {d.name: d.emoji for d in all_depts}
@@ -447,14 +461,27 @@ def create_bot_router(
     @router.message(F.text == "📢 Channels")
     async def cmd_channels(message: Message) -> None:
         channels = [c for c in load_channels(channels_config_path) if c.enabled]
-        if not channels:
+        remote_sources = (
+            [s for s in load_remote_sources(remote_sources_config_path) if s.enabled]
+            if remote_sources_config_path
+            else []
+        )
+        if not channels and not remote_sources:
             await message.answer(
-                "No active channels are configured yet. Add public channel usernames to <code>config/channels.json</code>."
+                "No active channels or remote job sites are configured yet."
             )
             return
-        lines = ["<b>Currently Monitored Channels:</b>"]
-        for c in channels:
-            lines.append(f"• {html.escape(c.label)} (<code>@{html.escape(c.username)}</code>)")
+        lines: list[str] = []
+        if channels:
+            lines.append("<b>Monitored Ethiopian Telegram Channels:</b>")
+            for c in channels:
+                lines.append(f"• {html.escape(c.label)} (<code>@{html.escape(c.username)}</code>)")
+        if remote_sources:
+            if lines:
+                lines.append("")
+            lines.append("<b>Monitored Remote Job Sites (Direct Feeds):</b>")
+            for s in remote_sources:
+                lines.append(f"• 🌍 {html.escape(s.label)} (max {s.max_posts}/cycle)")
         await message.answer("\n".join(lines))
 
     @router.message(Command("invite"))
@@ -495,6 +522,7 @@ def create_bot_router(
             "<b>Available Commands & Buttons</b>\n\n"
             "/start — Open button menu & register departments\n"
             "/board — Open the visual HTML Job Board inside Telegram\n"
+            "/cv — Guided ATS & Modern CV Maker with PDF download\n"
             "/latest — View latest jobs matching your profile\n"
             "/departments — Pick or update preferred department(s)\n"
             "/experience — Filter by experience level (Entry, Junior, Mid, Senior, Any)\n"

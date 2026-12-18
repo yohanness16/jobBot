@@ -13,6 +13,18 @@ class ChannelConfig:
 
 
 @dataclass(slots=True)
+class RemoteSourceConfig:
+    id: str
+    label: str
+    source_type: str
+    url: str
+    fallback_url: Optional[str] = None
+    enabled: bool = True
+    max_posts: int = 10
+    default_department: Optional[str] = "Remote Jobs"
+
+
+@dataclass(slots=True)
 class DepartmentConfig:
     id: str
     name: str
@@ -31,6 +43,9 @@ class RawPost:
     raw_text: str
     posted_at: str
     default_department: Optional[str] = None
+    apply_url: Optional[str] = None
+    candidate_urls: list[str] = field(default_factory=list)
+    is_remote: bool = False
 
 
 @dataclass(slots=True)
@@ -53,6 +68,8 @@ class ClassifiedJob:
     is_job_post: bool = True
     confidence: float = 0.0
     job_id: Optional[int] = None
+    apply_url: Optional[str] = None
+    is_remote: bool = False
 
 
 @dataclass(slots=True)

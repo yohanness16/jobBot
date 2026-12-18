@@ -38,7 +38,14 @@ def format_job_card(job: ClassifiedJob, dept_emojis: dict[str, str]) -> str:
 
     source = html.escape(job.channel_label or f"@{job.channel_username}")
     lines.append("")
-    lines.append(f"📢 <i>Source: {source}</i>  |  <a href=\"{html.escape(job.post_url)}\">View Original Post</a>")
+    if job.apply_url and job.apply_url != job.post_url:
+        lines.append(
+            f"📢 <i>Source: {source}</i>  |  "
+            f"<a href=\"{html.escape(job.apply_url)}\">Apply Link</a>  |  "
+            f"<a href=\"{html.escape(job.post_url)}\">Original Post</a>"
+        )
+    else:
+        lines.append(f"📢 <i>Source: {source}</i>  |  <a href=\"{html.escape(job.post_url)}\">View Original Post</a>")
     return "\n".join(lines)
 
 
