@@ -546,6 +546,16 @@ class Database:
             row = await cur.fetchone()
             return int(row["cnt"]) if row else 0
 
+    async def get_job_by_id(self, job_id: int) -> Optional[ClassifiedJob]:
+        if self.is_postgres:
+            async with self._pg_pool.acquire() as conn:
+                row = await conn.fetchrow("SELECT * FROM jobs WHERE id = $1", job_id)
+                return self._row_to_job(row) if row else None
+
+        async with self._sqlite_conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)) as cur:
+            row = await cur.fetchone()
+            return self._row_to_job(row) if row else None
+
     # ---------- Users ----------
 
     async def upsert_user(self, telegram_id: int, username: Optional[str], full_name: str) -> UserProfile:

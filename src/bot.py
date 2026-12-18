@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     BotCommand,
     CallbackQuery,
@@ -20,7 +21,7 @@ from aiogram.types import (
 )
 
 from src.config import load_channels, load_remote_sources
-from src.cv_bot import create_cv_router
+from src.cv_bot import create_cv_router, open_cv_for_job, open_cv_menu
 from src.database import Database
 from src.formatter import format_job_card, format_user_profile
 from src.models import ClassifiedJob, DepartmentConfig
@@ -100,7 +101,10 @@ def build_job_card_buttons(job: ClassifiedJob, web_app_url: Optional[str] = None
         row.append(InlineKeyboardButton(text="📩 View Original Post", url=job.post_url))
     if web_app_url and web_app_url.startswith("https://"):
         row.append(InlineKeyboardButton(text="🌐 All Jobs", web_app=WebAppInfo(url=web_app_url)))
-    return InlineKeyboardMarkup(inline_keyboard=[row])
+    rows = [row]
+    if job.job_id is not None:
+        rows.append([InlineKeyboardButton(text="📄 Tailor ATS CV (PDF)", callback_data=f"cv_for_job:{job.job_id}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def build_channel_job_buttons(
@@ -180,14 +184,14 @@ def create_bot_router(
     remote_sources_config_path: Optional[Path] = None,
 ) -> Router:
     router = Router()
-    router.include_router(create_cv_router(db=db, web_app_url=web_app_url))
+    router.include_router(create_cv_router(db=db))
     all_depts = departments + [fallback_dept]
     dept_by_id = {d.id: d for d in all_depts}
     dept_emojis = {d.name: d.emoji for d in all_depts}
     main_kb = build_main_keyboard(web_app_url)
 
     @router.message(CommandStart())
-    async def cmd_start(message: Message) -> None:
+    async def cmd_start(message: Message, command: CommandObject, state: FSMContext) -> None:
         if not message.from_user:
             return
         user = await db.upsert_user(
@@ -195,6 +199,17 @@ def create_bot_router(
             username=message.from_user.username,
             full_name=message.from_user.full_name,
         )
+        arg = (command.args or "").strip()
+        if arg == "cv":
+            await open_cv_menu(message, db, user.telegram_id, state)
+            return
+        if arg.startswith("cv_job_"):
+            try:
+                job_id = int(arg.removeprefix("cv_job_"))
+                await open_cv_for_job(message, db, user.telegram_id, job_id, state)
+                return
+            except ValueError:
+                pass
         welcome_text = (
             f"Welcome, <b>{html.escape(user.full_name)}</b>.\n\n"
             "I monitor Ethiopian and remote job channels, extract requirements and experience levels, "

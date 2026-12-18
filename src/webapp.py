@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import logging
 import os
-import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 from aiohttp import web
 
 from src.config import load_channels, load_remote_sources
-from src.cv_pdf import analyze_cv_ats, generate_cv_pdf, normalize_cv_data
 from src.database import Database
 from src.models import DepartmentConfig
 from src.web_ui import HTML_JOB_BOARD
@@ -23,6 +21,7 @@ def create_web_app(
     fallback: DepartmentConfig,
     channels_config_path: Optional[Path] = None,
     remote_sources_config_path: Optional[Path] = None,
+    bot_username: Optional[str] = None,
 ) -> web.Application:
     all_depts = departments + [fallback]
     emoji_map = {d.name: d.emoji for d in all_depts}
@@ -60,7 +59,13 @@ def create_web_app(
             for s in load_remote_sources(remote_path)
             if s.enabled
         ]
-        return web.json_response({"channels": channels, "remote_sources": remote_sources})
+        return web.json_response(
+            {
+                "bot_username": bot_username,
+                "channels": channels,
+                "remote_sources": remote_sources,
+            }
+        )
 
     async def handle_api_jobs(request: web.Request) -> web.Response:
         dept = request.query.get("department", "All").strip()
@@ -115,37 +120,6 @@ def create_web_app(
             }
         )
 
-    async def handle_api_cv_analyze(request: web.Request) -> web.Response:
-        try:
-            body: dict[str, Any] = await request.json()
-        except Exception:
-            return web.json_response({"error": "Invalid JSON body"}, status=400)
-        cv_payload = body.get("cv") if isinstance(body.get("cv"), dict) else body
-        target_keywords = body.get("target_keywords")
-        if not isinstance(target_keywords, list):
-            target_keywords = None
-        result = analyze_cv_ats(cv_payload, target_keywords=target_keywords)
-        return web.json_response(result)
-
-    async def handle_api_cv_pdf(request: web.Request) -> web.Response:
-        try:
-            body: dict[str, Any] = await request.json()
-        except Exception:
-            return web.json_response({"error": "Invalid JSON body"}, status=400)
-        cv_payload = body.get("cv") if isinstance(body.get("cv"), dict) else body
-        cv = normalize_cv_data(cv_payload)
-        pdf_bytes = generate_cv_pdf(cv)
-        safe_name = re.sub(r"[^a-zA-Z0-9]+", "_", cv["personal"]["full_name"]).strip("_") or "Candidate"
-        filename = f"{safe_name}_{cv['template']}.pdf"
-        return web.Response(
-            body=pdf_bytes,
-            content_type="application/pdf",
-            headers={
-                "Content-Disposition": f'attachment; filename="{filename}"',
-                "Cache-Control": "no-store",
-            },
-        )
-
     app = web.Application()
     app.router.add_get("/", handle_board)
     app.router.add_get("/app", handle_board)
@@ -153,8 +127,6 @@ def create_web_app(
     app.router.add_get("/api/departments", handle_api_departments)
     app.router.add_get("/api/sources", handle_api_sources)
     app.router.add_get("/api/jobs", handle_api_jobs)
-    app.router.add_post("/api/cv/analyze", handle_api_cv_analyze)
-    app.router.add_post("/api/cv/pdf", handle_api_cv_pdf)
     return app
 
 
@@ -165,6 +137,7 @@ async def start_web_server(
     port: Optional[int] = None,
     channels_config_path: Optional[Path] = None,
     remote_sources_config_path: Optional[Path] = None,
+    bot_username: Optional[str] = None,
 ) -> web.AppRunner:
     app = create_web_app(
         db,
@@ -172,6 +145,7 @@ async def start_web_server(
         fallback,
         channels_config_path=channels_config_path,
         remote_sources_config_path=remote_sources_config_path,
+        bot_username=bot_username,
     )
     runner = web.AppRunner(app)
     await runner.setup()

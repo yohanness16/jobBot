@@ -5,7 +5,7 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>JobPulse — Ethiopian &amp; Remote Job Radar + ATS CV Studio</title>
+  <title>JobPulse — Ethiopian &amp; Remote Job Radar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;700&display=swap" rel="stylesheet" />
@@ -18,12 +18,9 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
       --muted: #b7b7b0;
       --line: #323232;
       --g: #181816;
-      --g2: #242421;
       --rule: #c8c5bc;
       --card-light: #ffffff;
       --ink-muted-light: #57554e;
-      --coral: #ff7a5c;
-      --sky: #7cc4ff;
       --focus: #7297ff;
       --gutter: 5vw;
       --head: 74px;
@@ -41,13 +38,13 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
     body, h1, h2, h3, h4, p, ul, ol { margin: 0; }
     body { overflow-x: clip; background: var(--k); color: var(--w); }
     a, button { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-    button, input, textarea, select { font: inherit; letter-spacing: inherit; color: inherit; }
+    button, input { font: inherit; letter-spacing: inherit; color: inherit; }
     button { cursor: pointer; background: none; border: 0; padding: 0; }
     button:disabled { cursor: not-allowed; opacity: 0.55; }
     :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
     ::selection { background: var(--l); color: var(--k); }
 
-    .mono, small, .label, .location, .pill-count, .meta-code {
+    .mono, small, .label, .location, .pill-count {
       font-family: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
       letter-spacing: 0;
     }
@@ -75,7 +72,7 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
     h2.display span { color: var(--l); }
     .light h2.display span { color: #1f3300; text-decoration: underline; text-decoration-color: var(--l); text-decoration-thickness: 4px; text-underline-offset: 6px; }
 
-    /* Pills & Switches (SWCTOR primitives) */
+    /* Pills */
     .pill {
       padding: 0 1.45em;
       height: 3.1em;
@@ -106,7 +103,7 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
     }
     .textbtn:hover { color: var(--l); }
 
-    input:not([type=range],[type=checkbox]), textarea, select {
+    input {
       min-width: 0;
       width: 100%;
       border: 1px solid #484842;
@@ -117,28 +114,20 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
       font-size: 0.94rem;
       transition: border-color 0.18s, box-shadow 0.18s;
     }
-    input:focus, textarea:focus, select:focus {
+    input:focus {
       outline: none;
       border-color: var(--l);
       box-shadow: 0 0 0 3px rgba(204, 255, 0, 0.18);
     }
-    .light input:not([type=range],[type=checkbox]), .light select {
+    .light input {
       background: var(--card-light);
       color: var(--k);
       border-color: var(--rule);
     }
-    .light input:focus, .light select:focus {
+    .light input:focus {
       border-color: var(--k);
       box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.12);
     }
-    textarea { resize: vertical; line-height: 1.5; }
-
-    .switch { display: inline-flex; align-items: center; gap: 10px; min-height: 38px; cursor: pointer; font-size: 0.9rem; }
-    .switch input { position: absolute; opacity: 0; width: 44px; height: 26px; }
-    .switch span { width: 44px; height: 26px; border-radius: 13px; background: #4a4a44; flex: none; position: relative; transition: background 0.2s; }
-    .switch span::after { content: ''; position: absolute; width: 20px; height: 20px; border-radius: 50%; background: var(--w); top: 3px; left: 3px; transition: transform 0.2s; }
-    .switch input:checked + span { background: var(--l); }
-    .switch input:checked + span::after { transform: translateX(18px); background: var(--k); }
 
     /* Sticky Header (.top) */
     .top {
@@ -576,216 +565,47 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
       margin-top: 24px;
     }
 
-    /* ATS CV Studio (Obsidian dark section) */
-    .cv-section { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-    .cv-layout {
-      display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 28px;
-      align-items: start;
-      margin-top: 28px;
+    /* Bot CV Spotlight (Obsidian dark section) */
+    .cv-bot-band {
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
     }
-    @media (max-width: 1020px) { .cv-layout { grid-template-columns: 1fr; } }
-
-    .cv-builder-card {
+    .bot-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+    @media (max-width: 880px) { .bot-split { grid-template-columns: 1fr; } }
+    .bot-steps-card {
       background: var(--g);
       border: 1px solid var(--line);
       border-radius: 18px;
-      padding: 22px;
-      display: grid;
-      gap: 18px;
-    }
-    .cv-steps-nav {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 6px;
-      scrollbar-width: none;
-      border-bottom: 1px solid var(--line);
-    }
-    .cv-steps-nav::-webkit-scrollbar { display: none; }
-    .step-tab {
-      white-space: nowrap;
-      padding: 7px 12px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      border: 1px solid var(--line);
-      color: var(--muted);
-    }
-    .step-tab[aria-selected="true"] {
-      background: var(--l);
-      color: var(--k);
-      border-color: var(--l);
-    }
-    .step-panel { display: none; gap: 14px; }
-    .step-panel.active { display: grid; }
-
-    .tpl-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-    @media (max-width: 620px) { .tpl-grid { grid-template-columns: 1fr; } }
-    .tpl-card {
-      text-align: left;
-      padding: 14px;
-      border-radius: 12px;
-      border: 1px solid var(--line);
-      background: #121210;
-      display: grid;
-      gap: 6px;
-      transition: border-color 0.16s, background 0.16s;
-    }
-    .tpl-card[aria-pressed="true"] {
-      border-color: var(--l);
-      background: #1d2110;
-    }
-    .tpl-card strong { font-size: 0.95rem; color: var(--w); }
-    .tpl-card[aria-pressed="true"] strong { color: var(--l); }
-    .tpl-card small { font-size: 0.78rem; line-height: 1.4; }
-
-    .field-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    @media (max-width: 560px) { .field-grid { grid-template-columns: 1fr; } }
-    .field { display: grid; gap: 6px; }
-    .field label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
-
-    .repeater-item {
-      border: 1px solid #3c3c37;
-      border-radius: 12px;
-      padding: 14px;
-      background: #121210;
-      display: grid;
-      gap: 12px;
-    }
-    .repeater-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid #2b2b27;
-    }
-    .guide-badge {
-      font-size: 0.75rem;
-      color: var(--l);
-      font-family: 'DM Mono', monospace;
-    }
-    .remove-btn {
-      font-size: 0.78rem;
-      color: var(--coral);
-      font-weight: 600;
-      padding: 4px 8px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 122, 92, 0.35);
-    }
-    .verb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .verb-chip {
-      font-size: 0.75rem;
-      padding: 4px 9px;
-      border-radius: 999px;
-      border: 1px solid #44443e;
-      color: var(--muted);
-    }
-    .verb-chip:hover { border-color: var(--l); color: var(--l); }
-
-    .step-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding-top: 8px;
-      border-top: 1px solid var(--line);
-    }
-
-    /* Live Preview & ATS Meter */
-    .cv-preview-wrap {
+      padding: 24px;
       display: grid;
       gap: 14px;
-      position: sticky;
-      top: calc(var(--head) + 18px);
     }
-    .ats-panel {
-      background: var(--g);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 16px 18px;
+    .bot-step-row {
       display: grid;
-      gap: 10px;
+      grid-template-columns: 38px 1fr;
+      gap: 14px;
+      align-items: start;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #262622;
     }
-    .ats-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-    .ats-score-num {
-      font-family: 'DM Mono', monospace;
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--l);
-    }
-    .ats-bar {
-      height: 6px;
+    .bot-step-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .step-num {
+      width: 34px;
+      height: 34px;
       border-radius: 999px;
-      background: #2f2f2b;
-      overflow: hidden;
-    }
-    .ats-bar > i { display: block; height: 100%; background: var(--l); width: 0%; transition: width 0.25s; }
-    .ats-checks {
+      background: var(--l);
+      color: var(--k);
+      font-family: 'DM Mono', monospace;
+      font-weight: 700;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      font-size: 0.78rem;
-      color: #d0d0c8;
+      place-items: center;
+      font-size: 0.85rem;
     }
-    @media (max-width: 560px) { .ats-checks { grid-template-columns: 1fr; } }
-
-    .paper-preview {
-      background: #ffffff;
-      color: #111111;
-      border-radius: 12px;
-      padding: 24px 26px;
-      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
-      font-size: 12px;
-      line-height: 1.45;
-      max-height: 640px;
-      overflow-y: auto;
-    }
-    .paper-preview.tpl-executive_tech .pv-header {
-      background: #0f0f0f;
-      color: #f5f2ea;
-      margin: -24px -26px 14px;
-      padding: 18px 26px;
-      border-bottom: 3px solid #cf0;
-    }
-    .paper-preview.tpl-modern_minimal { border-top: 6px solid #2461d8; }
-    .pv-name { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-    .pv-headline { font-size: 12.5px; font-weight: 600; color: #2461d8; margin-top: 2px; }
-    .paper-preview.tpl-executive_tech .pv-headline { color: #cf0; }
-    .paper-preview.tpl-ats_classic .pv-headline { color: #222; }
-    .pv-contact { font-size: 10.5px; color: #555; margin-top: 4px; }
-    .paper-preview.tpl-executive_tech .pv-contact { color: #c7c7be; }
-    .pv-sec { margin-top: 12px; }
-    .pv-sec h4 {
-      font-size: 10.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      border-bottom: 1px solid #d4d4d4;
-      padding-bottom: 3px;
-      margin-bottom: 6px;
-      color: #111;
-    }
-    .paper-preview.tpl-modern_minimal .pv-sec h4 { color: #2461d8; border-color: #d6e1f7; }
-    .paper-preview.tpl-executive_tech .pv-sec h4 { color: #466900; }
-    .pv-row { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; }
-    .pv-sub { color: #555; font-style: italic; font-size: 11px; margin-bottom: 3px; }
-    .pv-ul { margin: 2px 0 8px 16px; padding: 0; }
-    .pv-ul li { margin-bottom: 2px; }
 
     /* Sources & FAQ (.light, swctor-faq-accordion style) */
     .faq-grid {
@@ -887,16 +707,6 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
       flex-wrap: wrap;
     }
 
-    .tailor-banner {
-      display: none;
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: rgba(204, 255, 0, 0.1);
-      border: 1px solid var(--l);
-      gap: 8px;
-    }
-    .tailor-banner.visible { display: grid; }
-
     .state-box {
       grid-column: 1 / -1;
       text-align: center;
@@ -925,11 +735,11 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
       <nav id="nav" aria-label="Primary navigation">
         <a href="#jobs" aria-current="true">Live Jobs</a>
         <a href="#jobs" data-jump-remote="1">Remote Feed</a>
-        <a href="#cv-studio">ATS CV Studio</a>
+        <a href="#cv-bot">Bot CV Maker</a>
         <a href="#sources">Sources &amp; FAQ</a>
       </nav>
       <div class="utils">
-        <a class="pill outline" href="#cv-studio">Build ATS CV</a>
+        <a class="pill outline" id="headerBotCvBtn" href="#cv-bot">Build CV in Bot</a>
         <button class="hamb" id="hambBtn" type="button" aria-label="Toggle menu" aria-expanded="false">
           <span></span><span></span>
         </button>
@@ -946,16 +756,16 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
           <h1 style="margin-top: 12px;">
             <span>CURATED VACANCIES.</span>
             <span>REAL APPLY LINKS.</span>
-            <span>ATS-READY IN MINUTES.</span>
+            <span>BUILT FOR ACTION.</span>
           </h1>
           <p>
             Verified local Telegram listings paired with capped, high-signal feeds from
-            We Work Remotely, Djinni, Remotive, and Jobicy—plus deep link resolution and
-            an interactive ATS CV PDF studio.
+            We Work Remotely, Djinni, Remotive, and Jobicy—with deep link resolution so
+            you land straight on the real application page.
           </p>
           <div class="actions">
             <a class="pill lime" href="#jobs">Explore Live Jobs →</a>
-            <a class="textbtn" href="#cv-studio">Open ATS CV Studio</a>
+            <a class="textbtn" id="heroBotCvLink" href="#cv-bot">Build ATS CV PDF in Telegram Bot</a>
           </div>
         </div>
 
@@ -977,7 +787,7 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
           <div class="shape-picker" role="group" aria-label="Particle shape">
             <button type="button" data-shape="radar" aria-pressed="true">RADAR</button>
             <button type="button" data-shape="globe" aria-pressed="false">REMOTE</button>
-            <button type="button" data-shape="cv" aria-pressed="false">CV</button>
+            <button type="button" data-shape="apply" aria-pressed="false">DIRECT</button>
           </div>
           <button id="pauseCanvas" type="button" aria-pressed="false">Pause</button>
         </div>
@@ -1034,168 +844,43 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- 3. OBSIDIAN ATS CV STUDIO -->
-    <section id="cv-studio" class="section cv-section" data-ink="lime">
-      <div class="bound">
-        <span class="label">03 / GUIDED RESUME &amp; PDF ENGINE</span>
-        <h2 class="display" style="margin-top: 8px;">ATS <span>CV Studio</span></h2>
-        <p style="margin-top: 12px; max-width: 44em; color: var(--muted); line-height: 1.55;">
-          Build an ATS-parseable or modern executive CV step by step. Add multiple experiences and education
-          entries with guided Start &amp; End dates, check target-job keyword alignment, and download a crisp PDF.
-        </p>
+    <!-- 3. OBSIDIAN BOT ATS CV BUILDER SPOTLIGHT -->
+    <section id="cv-bot" class="section cv-bot-band" data-ink="lime">
+      <div class="bound bot-split">
+        <div>
+          <span class="label">03 / TELEGRAM BOT CV BUILDER</span>
+          <h2 class="display" style="margin-top: 8px;">ATS CV PDF <span>Inside the Bot</span></h2>
+          <p style="margin-top: 14px; color: var(--muted); line-height: 1.6; max-width: 34em;">
+            Send <code>/cv</code> or tap <strong>📄 ATS CV Maker</strong> directly inside the Telegram bot.
+            The bot guides you step-by-step, iterates through multiple experiences and degrees with exact
+            start &amp; end dates, checks ATS readiness, and sends your downloadable PDF right in chat.
+          </p>
+          <div class="actions">
+            <a class="pill lime" id="botCvLaunchBtn" href="https://t.me" target="_blank" rel="noopener noreferrer">Open /cv in Telegram Bot ↗</a>
+          </div>
+        </div>
 
-        <div class="cv-layout">
-          <div class="cv-builder-card">
-            <div class="tailor-banner" id="tailorBanner">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <strong style="color:var(--l); font-size:0.9rem;">Tailoring CV for: <span id="tailorJobTitle"></span></strong>
-                <button type="button" id="clearTailorBtn" style="font-size:0.78rem; color:var(--muted); text-decoration:underline;">Clear</button>
-              </div>
-              <div id="tailorKeywordsWrap" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
-            </div>
-
-            <div class="cv-steps-nav" id="cvStepsNav" role="tablist">
-              <button class="step-tab" type="button" data-step="0" aria-selected="true">1. Style &amp; Target</button>
-              <button class="step-tab" type="button" data-step="1" aria-selected="false">2. Contact</button>
-              <button class="step-tab" type="button" data-step="2" aria-selected="false">3. Summary</button>
-              <button class="step-tab" type="button" data-step="3" aria-selected="false">4. Experience (+)</button>
-              <button class="step-tab" type="button" data-step="4" aria-selected="false">5. Education (+)</button>
-              <button class="step-tab" type="button" data-step="5" aria-selected="false">6. Skills &amp; Extras</button>
-            </div>
-
-            <!-- Step 0: Template & Target -->
-            <div class="step-panel active" data-step-panel="0">
-              <span class="label">Step 1 — Choose CV Layout Type</span>
-              <div class="tpl-grid" id="tplGrid">
-                <button class="tpl-card" type="button" data-tpl="ats_classic" aria-pressed="true">
-                  <strong>ATS Classic</strong>
-                  <small>Pure monochrome, strict single-column structure built for Workday, Greenhouse &amp; Lever.</small>
-                </button>
-                <button class="tpl-card" type="button" data-tpl="modern_minimal" aria-pressed="false">
-                  <strong>Modern Minimal</strong>
-                  <small>Editorial header rule with blue accents while keeping 100% linear ATS text order.</small>
-                </button>
-                <button class="tpl-card" type="button" data-tpl="executive_tech" aria-pressed="false">
-                  <strong>Executive / Tech</strong>
-                  <small>Obsidian banner with acid-lime accent and Core Competencies spotlight.</small>
-                </button>
-              </div>
-              <div class="field">
-                <label for="cvTargetRole">Target Role / Professional Headline</label>
-                <input id="cvTargetRole" type="text" placeholder="e.g., Senior Backend Python Developer" />
-              </div>
-            </div>
-
-            <!-- Step 1: Personal & Contact -->
-            <div class="step-panel" data-step-panel="1">
-              <span class="label">Step 2 — Personal &amp; Contact Information</span>
-              <div class="field-grid">
-                <div class="field">
-                  <label for="cvFullName">Full Name *</label>
-                  <input id="cvFullName" type="text" placeholder="e.g., Abebe Bikila" />
-                </div>
-                <div class="field">
-                  <label for="cvEmail">Email Address *</label>
-                  <input id="cvEmail" type="email" placeholder="abebe@example.com" />
-                </div>
-                <div class="field">
-                  <label for="cvPhone">Phone Number *</label>
-                  <input id="cvPhone" type="text" placeholder="+251 911 234 567" />
-                </div>
-                <div class="field">
-                  <label for="cvLocation">Location</label>
-                  <input id="cvLocation" type="text" placeholder="Addis Ababa, Ethiopia / Remote" />
-                </div>
-                <div class="field">
-                  <label for="cvLinkedin">LinkedIn URL</label>
-                  <input id="cvLinkedin" type="text" placeholder="linkedin.com/in/yourname" />
-                </div>
-                <div class="field">
-                  <label for="cvWebsite">GitHub / Portfolio URL</label>
-                  <input id="cvWebsite" type="text" placeholder="github.com/yourname" />
-                </div>
-              </div>
-            </div>
-
-            <!-- Step 2: Summary -->
-            <div class="step-panel" data-step-panel="2">
-              <span class="label">Step 3 — Professional Summary</span>
-              <div class="field">
-                <label for="cvSummary">2–4 sentences covering years of experience, core stack, and measurable impact</label>
-                <textarea id="cvSummary" rows="4" placeholder="Backend Software Engineer with 4+ years of experience building scalable Python/Django APIs and distributed scrapers..."></textarea>
-              </div>
-              <div class="verb-chips">
-                <button class="verb-chip js-summary-tpl" type="button" data-tpl="tech">Insert Tech Template</button>
-                <button class="verb-chip js-summary-tpl" type="button" data-tpl="finance">Insert Finance Template</button>
-                <button class="verb-chip js-summary-tpl" type="button" data-tpl="grad">Insert Entry/Grad Template</button>
-              </div>
-            </div>
-
-            <!-- Step 3: Experience Loop -->
-            <div class="step-panel" data-step-panel="3">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                <span class="label">Step 4 — Work Experience (Iterative Breakdown)</span>
-                <button id="addExpBtn" class="pill lime" type="button" style="height:2.4em; font-size:0.84rem;">+ Add Experience</button>
-              </div>
-              <div id="expList" style="display:grid; gap:12px;"></div>
-            </div>
-
-            <!-- Step 4: Education Loop -->
-            <div class="step-panel" data-step-panel="4">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                <span class="label">Step 5 — Education History</span>
-                <button id="addEduBtn" class="pill lime" type="button" style="height:2.4em; font-size:0.84rem;">+ Add Education</button>
-              </div>
-              <div id="eduList" style="display:grid; gap:12px;"></div>
-            </div>
-
-            <!-- Step 5: Skills, Projects, Certifications -->
-            <div class="step-panel" data-step-panel="5">
-              <span class="label">Step 6 — Skills, Projects &amp; Certifications</span>
-              <div class="field">
-                <label for="cvSkills">Skills (comma-separated — matched directly against ATS job keywords)</label>
-                <textarea id="cvSkills" rows="2" placeholder="Python, Django, FastAPI, PostgreSQL, Docker, AWS, REST APIs, Git"></textarea>
-              </div>
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                <span class="label">Key Projects (Optional)</span>
-                <button id="addProjBtn" class="pill outline" type="button" style="height:2.2em; font-size:0.8rem;">+ Add Project</button>
-              </div>
-              <div id="projList" style="display:grid; gap:10px;"></div>
-              <div class="field-grid">
-                <div class="field">
-                  <label for="cvCertifications">Certifications (one per line)</label>
-                  <textarea id="cvCertifications" rows="3" placeholder="AWS Certified Cloud Practitioner&#10;Google Data Analytics Certificate"></textarea>
-                </div>
-                <div class="field">
-                  <label for="cvLanguages">Languages (comma-separated)</label>
-                  <input id="cvLanguages" type="text" placeholder="English (Fluent), Amharic (Native)" />
-                </div>
-              </div>
-            </div>
-
-            <div class="step-footer">
-              <div style="display:flex; gap:8px;">
-                <button id="prevStepBtn" class="pill outline" type="button" style="height:2.6em;">← Back</button>
-                <button id="nextStepBtn" class="pill outline" type="button" style="height:2.6em;">Next Step →</button>
-              </div>
-              <button id="downloadPdfBtn" class="pill lime" type="button">⬇ Download PDF CV</button>
+        <div class="bot-steps-card">
+          <div class="bot-step-row">
+            <span class="step-num">01</span>
+            <div>
+              <strong>Choose CV Type</strong>
+              <p style="color:var(--muted); font-size:0.88rem; margin-top:3px;">Pick ATS Classic (monochrome single-column), Modern Minimal, or Executive / Tech.</p>
             </div>
           </div>
-
-          <div class="cv-preview-wrap">
-            <div class="ats-panel">
-              <div class="ats-head">
-                <div>
-                  <span class="label">ATS READINESS CHECK</span>
-                  <div style="font-size:0.84rem; color:var(--muted); margin-top:2px;" id="atsKwSummary">Fill sections to reach 90+ ATS score</div>
-                </div>
-                <div class="ats-score-num" id="atsScoreNum">0/100</div>
-              </div>
-              <div class="ats-bar"><i id="atsBarFill"></i></div>
-              <div class="ats-checks" id="atsChecks"></div>
+          <div class="bot-step-row">
+            <span class="step-num">02</span>
+            <div>
+              <strong>Guided Experience &amp; Date Loop</strong>
+              <p style="color:var(--muted); font-size:0.88rem; margin-top:3px;">Walks through Role → Company → Start Date → End Date / Present → Bullets, then lets you add Experience #2, #3, and Education.</p>
             </div>
-
-            <div class="paper-preview tpl-ats_classic" id="cvPreview"></div>
+          </div>
+          <div class="bot-step-row">
+            <span class="step-num">03</span>
+            <div>
+              <strong>Instant PDF Sent in Chat</strong>
+              <p style="color:var(--muted); font-size:0.88rem; margin-top:3px;">Saves your draft so you can update skills, add new roles, switch templates, or tailor directly to any job card anytime.</p>
+            </div>
           </div>
         </div>
       </div>
@@ -1208,7 +893,7 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
           <span class="label">04 / ACTIVE SOURCES &amp; ARCHITECTURE</span>
           <h2 class="display" style="margin-top: 8px;">Monitored <span>Feeds</span></h2>
           <p style="margin-top: 12px; color: var(--ink-muted-light); line-height: 1.55;">
-            Noisy Telegram remote spam channels are disabled. Remote roles now pull directly from structured
+            Noisy Telegram remote spam channels are removed. Remote roles now pull directly from structured
             feeds with per-source caps and real apply-link resolution.
           </p>
           <div class="sources-pills" id="sourcesList"></div>
@@ -1232,18 +917,18 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
             </p>
           </details>
           <details>
-            <summary>Is the generated PDF CV truly ATS-readable?</summary>
+            <summary>How do I build and download my ATS CV PDF?</summary>
             <p>
-              Yes. The backend PDF engine writes pure selectable Helvetica Type1 text streams in strict top-to-bottom
-              reading order with standard section headings, clear date ranges, and zero image-rasterized text.
-              You can also build and download your CV directly inside Telegram using <code>/cv</code>.
+              Open the Telegram bot and run <code>/cv</code> (or tap <strong>📄 ATS CV Maker</strong>). The bot walks
+              you through each field, supports multiple experience and education entries with start/end dates,
+              and delivers the generated ATS-readable PDF directly in your Telegram chat.
             </p>
           </details>
           <details>
             <summary>Can I tailor my CV to a specific job listing?</summary>
             <p>
-              Click <strong>Tailor CV</strong> on any job card or detail modal. Your target role and the job's detected
-              skills load into ATS CV Studio so you can see keyword match percentage and add missing skills in one tap.
+              Yes—tap <strong>Tailor CV in Bot</strong> on any job alert in Telegram (or from the job detail modal here)
+              to jump straight into the bot with that job's title and skills preloaded.
             </p>
           </details>
         </div>
@@ -1256,12 +941,12 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
         <div>
           <span class="label" style="color: #1e2900;">READY TO APPLY</span>
           <h2 class="display" style="font-size: clamp(1.9rem, 3.6vw, 3.2rem); margin-top: 6px;">
-            Export your CV &amp; apply directly.
+            Find your role &amp; build your CV in Telegram.
           </h2>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:12px;">
           <a class="pill dark" href="#jobs">Back to Job Feed ↑</a>
-          <button class="pill dark" id="footerDownloadPdfBtn" type="button">⬇ Download PDF CV</button>
+          <a class="pill dark" id="footerBotCvBtn" href="https://t.me" target="_blank" rel="noopener noreferrer">Open /cv in Bot ↗</a>
         </div>
       </div>
     </section>
@@ -1270,7 +955,7 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
   <nav id="sectors" data-ink="lime" aria-label="Section quick rail">
     <a href="#overview" aria-current="true"><span>Overview</span><i>1</i></a>
     <a href="#jobs"><span>Live Jobs</span><i>2</i></a>
-    <a href="#cv-studio"><span>CV Studio</span><i>3</i></a>
+    <a href="#cv-bot"><span>Bot CV Maker</span><i>3</i></a>
     <a href="#sources"><span>Sources &amp; FAQ</span><i>4</i></a>
   </nav>
 
@@ -1287,7 +972,7 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
       <div class="modal-foot">
         <span class="mono" id="modalSource" style="font-size:0.78rem; color:var(--ink-muted-light);"></span>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-sm" id="modalTailorBtn" type="button">✨ Tailor CV</button>
+          <a class="btn-sm" id="modalTailorBotBtn" href="https://t.me" target="_blank" rel="noopener noreferrer">📄 Tailor CV in Bot</a>
           <a class="btn-sm" id="modalOrigLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Source Post ↗</a>
           <a class="btn-sm primary" id="modalApplyLink" href="#" target="_blank" rel="noopener noreferrer">Apply Direct ↗</a>
         </div>
@@ -1298,6 +983,8 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
   <script>
     const tg = window.Telegram && window.Telegram.WebApp;
     if (tg) { tg.ready(); tg.expand(); }
+
+    let botUsername = "";
 
     // Mobile drawer
     const hambBtn = document.getElementById("hambBtn");
@@ -1351,7 +1038,7 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
     window.addEventListener("scroll", syncSectorRail, { passive: true });
     syncSectorRail();
 
-    // Halftone Canvas Particle Sculpture (Job-domain glyphs + word morph)
+    // Halftone Canvas Particle Sculpture
     (function initCanvas() {
       const canvas = document.getElementById("heroCanvas");
       const ctx = canvas.getContext("2d");
@@ -1387,14 +1074,12 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
           octx.beginPath(); octx.moveTo(66, 80); octx.lineTo(174, 80); octx.stroke();
           octx.beginPath(); octx.moveTo(76, 52); octx.lineTo(164, 52); octx.stroke();
           octx.beginPath(); octx.moveTo(76, 108); octx.lineTo(164, 108); octx.stroke();
-        } else if (kind === "cv") {
-          octx.strokeRect(72, 24, 96, 114);
-          octx.fillRect(88, 44, 40, 10);
-          octx.fillRect(88, 66, 64, 7);
-          octx.fillRect(88, 84, 64, 7);
-          octx.fillRect(88, 102, 48, 7);
+        } else if (kind === "apply") {
+          octx.beginPath();
+          octx.moveTo(76, 120); octx.lineTo(164, 40);
+          octx.moveTo(112, 40); octx.lineTo(164, 40); octx.lineTo(164, 92);
+          octx.stroke();
         } else {
-          // radar / pulse rings
           [56, 36, 16].forEach(r => {
             octx.beginPath(); octx.arc(120, 80, r, 0, Math.PI * 2); octx.stroke();
           });
@@ -1523,7 +1208,6 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
     const limit = 18;
     let searchTimer = null;
     let loadedJobs = [];
-    let activeModalJob = null;
 
     const searchInput = document.getElementById("searchInput");
     const clearSearchBtn = document.getElementById("clearSearchBtn");
@@ -1539,6 +1223,12 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function botCvDeepLink(jobId) {
+      if (!botUsername) return "#cv-bot";
+      const payload = jobId ? "cv_job_" + jobId : "cv";
+      return "https://t.me/" + encodeURIComponent(botUsername) + "?start=" + encodeURIComponent(payload);
     }
 
     function formatRelativeTime(iso) {
@@ -1595,7 +1285,6 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
     }
 
     function openJobModal(job) {
-      activeModalJob = job;
       document.getElementById("modalDept").textContent = (job.emoji || "📌") + " " + job.department;
       document.getElementById("modalTitle").textContent = job.title;
       document.getElementById("modalSource").textContent = job.channel_label || ("@" + job.channel_username);
@@ -1605,6 +1294,9 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
       document.getElementById("modalApplyLink").textContent = (job.apply_url && job.apply_url !== job.post_url)
         ? "Apply Direct ↗"
         : "Open Job Link ↗";
+
+      const tailorBotBtn = document.getElementById("modalTailorBotBtn");
+      tailorBotBtn.href = botCvDeepLink(job.id);
 
       const origLink = document.getElementById("modalOrigLink");
       if (job.apply_url && job.apply_url !== job.post_url) {
@@ -1675,6 +1367,14 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
         const res = await fetch("/api/sources");
         if (!res.ok) return;
         const data = await res.json();
+        if (data.bot_username) {
+          botUsername = data.bot_username;
+          const url = botCvDeepLink();
+          ["botCvLaunchBtn", "footerBotCvBtn", "headerBotCvBtn", "heroBotCvLink"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.href = url;
+          });
+        }
         const el = document.getElementById("sourcesList");
         const pills = [];
         (data.remote_sources || []).forEach(s => {
@@ -1759,7 +1459,7 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
               <div class="card-foot">
                 <span class="source-label mono">${esc(job.channel_label || "@" + job.channel_username)}</span>
                 <div class="card-btns">
-                  <button class="btn-sm js-tailor" data-job-idx="${idx}" type="button">Tailor CV</button>
+                  <button class="btn-sm js-details" data-job-idx="${idx}" type="button">Details</button>
                   <a class="btn-sm primary" href="${esc(directUrl)}" target="_blank" rel="noopener noreferrer">${hasResolved ? "Apply Direct ↗" : "View Post ↗"}</a>
                 </div>
               </div>
@@ -1789,12 +1489,6 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
 
     jobList.addEventListener("click", e => {
       if (e.target.closest("a.btn-sm")) return;
-      const tailorBtn = e.target.closest(".js-tailor");
-      if (tailorBtn) {
-        const job = loadedJobs[Number(tailorBtn.dataset.jobIdx)];
-        if (job) tailorCvForJob(job);
-        return;
-      }
       const card = e.target.closest("[data-job-idx]");
       if (!card) return;
       const job = loadedJobs[Number(card.dataset.jobIdx)];
@@ -1828,12 +1522,6 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
     document.getElementById("resetFiltersBtn").addEventListener("click", resetAllFilters);
     document.getElementById("clearSummaryBtn").addEventListener("click", resetAllFilters);
     document.getElementById("modalCloseBtn").addEventListener("click", closeJobModal);
-    document.getElementById("modalTailorBtn").addEventListener("click", () => {
-      if (activeModalJob) {
-        closeJobModal();
-        tailorCvForJob(activeModalJob);
-      }
-    });
     jobModal.addEventListener("click", e => { if (e.target === jobModal) closeJobModal(); });
 
     // Global keyboard shortcuts ("/" search, "Escape" close modal, "1-4" rail)
@@ -1853,468 +1541,6 @@ HTML_JOB_BOARD = r"""<!DOCTYPE html>
       }
     });
 
-    // =========================================================================
-    // ATS CV STUDIO LOGIC
-    // =========================================================================
-    const CV_STORAGE_KEY = "jobpulse_cv_draft_v1";
-    let currentStep = 0;
-    let targetJobKeywords = [];
-    let tailorTitle = "";
-
-    function defaultCvState() {
-      return {
-        template: "ats_classic",
-        target_role: "",
-        personal: { full_name: "", headline: "", email: "", phone: "", location: "", linkedin: "", website: "" },
-        summary: "",
-        experiences: [{ title: "", company: "", location: "", start_date: "", end_date: "", is_current: false, bullets: "" }],
-        education: [{ degree: "", school: "", location: "", start_date: "", end_date: "", is_current: false, details: "" }],
-        projects: [],
-        skills: "",
-        certifications: "",
-        languages: "",
-      };
-    }
-
-    let cvState = (() => {
-      try {
-        const raw = localStorage.getItem(CV_STORAGE_KEY);
-        if (raw) return { ...defaultCvState(), ...JSON.parse(raw) };
-      } catch (_) {}
-      return defaultCvState();
-    })();
-
-    function saveCvDraft() {
-      try { localStorage.setItem(CV_STORAGE_KEY, JSON.stringify(cvState)); } catch (_) {}
-    }
-
-    function setStep(idx) {
-      currentStep = Math.max(0, Math.min(5, idx));
-      document.querySelectorAll("#cvStepsNav .step-tab").forEach(btn => {
-        btn.setAttribute("aria-selected", String(Number(btn.dataset.step) === currentStep));
-      });
-      document.querySelectorAll("[data-step-panel]").forEach(panel => {
-        panel.classList.toggle("active", Number(panel.dataset.stepPanel) === currentStep);
-      });
-      document.getElementById("prevStepBtn").disabled = currentStep === 0;
-      document.getElementById("nextStepBtn").disabled = currentStep === 5;
-    }
-
-    document.getElementById("cvStepsNav").addEventListener("click", e => {
-      const btn = e.target.closest(".step-tab");
-      if (btn) setStep(Number(btn.dataset.step));
-    });
-    document.getElementById("prevStepBtn").addEventListener("click", () => setStep(currentStep - 1));
-    document.getElementById("nextStepBtn").addEventListener("click", () => setStep(currentStep + 1));
-
-    // Template switcher
-    function syncTemplateUI() {
-      document.querySelectorAll("#tplGrid .tpl-card").forEach(card => {
-        card.setAttribute("aria-pressed", String(card.dataset.tpl === cvState.template));
-      });
-      const pv = document.getElementById("cvPreview");
-      pv.className = "paper-preview tpl-" + cvState.template;
-    }
-    document.getElementById("tplGrid").addEventListener("click", e => {
-      const card = e.target.closest(".tpl-card");
-      if (!card) return;
-      cvState.template = card.dataset.tpl;
-      syncTemplateUI();
-      saveCvDraft();
-      renderPreviewAndScore();
-    });
-
-    // Bind scalar inputs
-    const scalarBindings = [
-      ["cvTargetRole", v => { cvState.target_role = v; cvState.personal.headline = v; }, () => cvState.target_role || cvState.personal.headline || ""],
-      ["cvFullName", v => { cvState.personal.full_name = v; }, () => cvState.personal.full_name || ""],
-      ["cvEmail", v => { cvState.personal.email = v; }, () => cvState.personal.email || ""],
-      ["cvPhone", v => { cvState.personal.phone = v; }, () => cvState.personal.phone || ""],
-      ["cvLocation", v => { cvState.personal.location = v; }, () => cvState.personal.location || ""],
-      ["cvLinkedin", v => { cvState.personal.linkedin = v; }, () => cvState.personal.linkedin || ""],
-      ["cvWebsite", v => { cvState.personal.website = v; }, () => cvState.personal.website || ""],
-      ["cvSummary", v => { cvState.summary = v; }, () => cvState.summary || ""],
-      ["cvSkills", v => { cvState.skills = v; }, () => Array.isArray(cvState.skills) ? cvState.skills.join(", ") : (cvState.skills || "")],
-      ["cvCertifications", v => { cvState.certifications = v; }, () => Array.isArray(cvState.certifications) ? cvState.certifications.join("\n") : (cvState.certifications || "")],
-      ["cvLanguages", v => { cvState.languages = v; }, () => Array.isArray(cvState.languages) ? cvState.languages.join(", ") : (cvState.languages || "")],
-    ];
-    scalarBindings.forEach(([id, setter, getter]) => {
-      const el = document.getElementById(id);
-      el.value = getter();
-      el.addEventListener("input", () => {
-        setter(el.value);
-        saveCvDraft();
-        renderPreviewAndScore();
-      });
-    });
-
-    // Quick summary templates
-    const SUMMARY_TEMPLATES = {
-      tech: "Results-driven Software Engineer with hands-on experience designing scalable backend APIs, web applications, and automated data pipelines. Skilled in Python, SQL, Docker, and cloud deployment with a track record of improving latency and reliability.",
-      finance: "Detail-oriented Finance & Accounting professional experienced in financial reporting, IFRS compliance, budgeting, and audit preparation. Strong analytical capabilities in Peachtree, Excel modeling, and cash-flow optimization.",
-      grad: "Motivated recent graduate with strong academic foundations, hands-on project delivery, and eagerness to contribute immediately in a fast-paced engineering or business environment.",
-    };
-    document.querySelectorAll(".js-summary-tpl").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const txt = SUMMARY_TEMPLATES[btn.dataset.tpl] || "";
-        document.getElementById("cvSummary").value = txt;
-        cvState.summary = txt;
-        saveCvDraft();
-        renderPreviewAndScore();
-      });
-    });
-
-    // Render Experience Repeater
-    function renderExperiences() {
-      const host = document.getElementById("expList");
-      host.innerHTML = cvState.experiences.map((exp, idx) => `
-        <div class="repeater-item" data-exp-idx="${idx}">
-          <div class="repeater-head">
-            <span class="guide-badge">EXPERIENCE #${idx + 1} · FILL TITLE → COMPANY → START DATE → END DATE</span>
-            ${cvState.experiences.length > 1 ? '<button type="button" class="remove-btn js-remove-exp">Remove</button>' : ""}
-          </div>
-          <div class="field-grid">
-            <div class="field">
-              <label>1. Job Title *</label>
-              <input type="text" data-field="title" value="${esc(exp.title)}" placeholder="e.g., Backend Developer" />
-            </div>
-            <div class="field">
-              <label>2. Company / Organization *</label>
-              <input type="text" data-field="company" value="${esc(exp.company)}" placeholder="e.g., EthioTech Labs" />
-            </div>
-            <div class="field">
-              <label>3. Start Date (Month &amp; Year)</label>
-              <input type="text" data-field="start_date" value="${esc(exp.start_date)}" placeholder="e.g., Jan 2023" />
-            </div>
-            <div class="field">
-              <label>4. End Date</label>
-              <input type="text" data-field="end_date" value="${esc(exp.is_current ? "Present" : exp.end_date)}" ${exp.is_current ? "disabled" : ""} placeholder="e.g., Nov 2025" />
-            </div>
-          </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <label class="switch">
-              <input type="checkbox" data-field="is_current" ${exp.is_current ? "checked" : ""} />
-              <span></span>
-              Currently working here (Present)
-            </label>
-            <input type="text" data-field="location" value="${esc(exp.location)}" placeholder="Location (e.g., Addis Ababa / Remote)" style="max-width:240px;" />
-          </div>
-          <div class="field">
-            <label>5. Key Responsibilities &amp; Measurable Achievements (one per line)</label>
-            <textarea rows="3" data-field="bullets" placeholder="Built REST APIs serving 30k+ users&#10;Reduced query latency by 40%">${esc(Array.isArray(exp.bullets) ? exp.bullets.join("\n") : exp.bullets)}</textarea>
-          </div>
-          <div class="verb-chips">
-            <button type="button" class="verb-chip js-verb" data-verb="Engineered ">+ Engineered</button>
-            <button type="button" class="verb-chip js-verb" data-verb="Automated ">+ Automated</button>
-            <button type="button" class="verb-chip js-verb" data-verb="Reduced ">+ Reduced</button>
-            <button type="button" class="verb-chip js-verb" data-verb="Led ">+ Led</button>
-          </div>
-        </div>
-      `).join("");
-    }
-
-    document.getElementById("addExpBtn").addEventListener("click", () => {
-      cvState.experiences.push({ title: "", company: "", location: "", start_date: "", end_date: "", is_current: false, bullets: "" });
-      renderExperiences();
-      saveCvDraft();
-      renderPreviewAndScore();
-    });
-
-    document.getElementById("expList").addEventListener("input", e => {
-      const card = e.target.closest("[data-exp-idx]");
-      if (!card) return;
-      const idx = Number(card.dataset.expIdx);
-      const field = e.target.dataset.field;
-      if (!field) return;
-      if (field === "is_current") {
-        cvState.experiences[idx].is_current = e.target.checked;
-        renderExperiences();
-      } else {
-        cvState.experiences[idx][field] = e.target.value;
-      }
-      saveCvDraft();
-      renderPreviewAndScore();
-    });
-
-    document.getElementById("expList").addEventListener("click", e => {
-      const card = e.target.closest("[data-exp-idx]");
-      if (!card) return;
-      const idx = Number(card.dataset.expIdx);
-      if (e.target.closest(".js-remove-exp")) {
-        cvState.experiences.splice(idx, 1);
-        renderExperiences();
-        saveCvDraft();
-        renderPreviewAndScore();
-      } else if (e.target.closest(".js-verb")) {
-        const verb = e.target.closest(".js-verb").dataset.verb;
-        const ta = card.querySelector("textarea[data-field='bullets']");
-        ta.value = (ta.value ? ta.value.trimEnd() + "\n" : "") + verb;
-        cvState.experiences[idx].bullets = ta.value;
-        ta.focus();
-        saveCvDraft();
-        renderPreviewAndScore();
-      }
-    });
-
-    // Education Repeater
-    function renderEducation() {
-      const host = document.getElementById("eduList");
-      host.innerHTML = cvState.education.map((edu, idx) => `
-        <div class="repeater-item" data-edu-idx="${idx}">
-          <div class="repeater-head">
-            <span class="guide-badge">EDUCATION #${idx + 1} · DEGREE → INSTITUTION → DATES</span>
-            ${cvState.education.length > 1 ? '<button type="button" class="remove-btn js-remove-edu">Remove</button>' : ""}
-          </div>
-          <div class="field-grid">
-            <div class="field">
-              <label>Degree / Qualification *</label>
-              <input type="text" data-field="degree" value="${esc(edu.degree)}" placeholder="e.g., BSc in Computer Science" />
-            </div>
-            <div class="field">
-              <label>Institution / University *</label>
-              <input type="text" data-field="school" value="${esc(edu.school)}" placeholder="e.g., Addis Ababa University" />
-            </div>
-            <div class="field">
-              <label>Start Date</label>
-              <input type="text" data-field="start_date" value="${esc(edu.start_date)}" placeholder="e.g., Oct 2019" />
-            </div>
-            <div class="field">
-              <label>Graduation / End Date</label>
-              <input type="text" data-field="end_date" value="${esc(edu.is_current ? "Present" : edu.end_date)}" ${edu.is_current ? "disabled" : ""} placeholder="e.g., Jul 2023" />
-            </div>
-          </div>
-          <div class="field-grid">
-            <label class="switch">
-              <input type="checkbox" data-field="is_current" ${edu.is_current ? "checked" : ""} />
-              <span></span>
-              Currently studying
-            </label>
-            <input type="text" data-field="details" value="${esc(edu.details)}" placeholder="Honors / GPA (optional)" />
-          </div>
-        </div>
-      `).join("");
-    }
-
-    document.getElementById("addEduBtn").addEventListener("click", () => {
-      cvState.education.push({ degree: "", school: "", location: "", start_date: "", end_date: "", is_current: false, details: "" });
-      renderEducation();
-      saveCvDraft();
-      renderPreviewAndScore();
-    });
-    document.getElementById("eduList").addEventListener("input", e => {
-      const card = e.target.closest("[data-edu-idx]");
-      if (!card) return;
-      const idx = Number(card.dataset.eduIdx);
-      const field = e.target.dataset.field;
-      if (!field) return;
-      if (field === "is_current") {
-        cvState.education[idx].is_current = e.target.checked;
-        renderEducation();
-      } else {
-        cvState.education[idx][field] = e.target.value;
-      }
-      saveCvDraft();
-      renderPreviewAndScore();
-    });
-    document.getElementById("eduList").addEventListener("click", e => {
-      const card = e.target.closest("[data-edu-idx]");
-      if (card && e.target.closest(".js-remove-edu")) {
-        cvState.education.splice(Number(card.dataset.eduIdx), 1);
-        renderEducation();
-        saveCvDraft();
-        renderPreviewAndScore();
-      }
-    });
-
-    // Projects Repeater
-    function renderProjects() {
-      const host = document.getElementById("projList");
-      host.innerHTML = (cvState.projects || []).map((proj, idx) => `
-        <div class="repeater-item" data-proj-idx="${idx}">
-          <div class="repeater-head">
-            <span class="guide-badge">PROJECT #${idx + 1}</span>
-            <button type="button" class="remove-btn js-remove-proj">Remove</button>
-          </div>
-          <div class="field-grid">
-            <input type="text" data-field="name" value="${esc(proj.name)}" placeholder="Project Name" />
-            <input type="text" data-field="tech" value="${esc(proj.tech)}" placeholder="Tech Stack (e.g., Python, React)" />
-            <input type="text" data-field="date" value="${esc(proj.date)}" placeholder="Date (e.g., 2025)" />
-            <input type="text" data-field="link" value="${esc(proj.link)}" placeholder="GitHub / Live URL" />
-          </div>
-          <textarea rows="2" data-field="bullets" placeholder="What it does &amp; measurable outcome (one per line)">${esc(Array.isArray(proj.bullets) ? proj.bullets.join("\n") : proj.bullets)}</textarea>
-        </div>
-      `).join("");
-    }
-    document.getElementById("addProjBtn").addEventListener("click", () => {
-      cvState.projects = cvState.projects || [];
-      cvState.projects.push({ name: "", tech: "", date: "", link: "", bullets: "" });
-      renderProjects();
-      saveCvDraft();
-      renderPreviewAndScore();
-    });
-    document.getElementById("projList").addEventListener("input", e => {
-      const card = e.target.closest("[data-proj-idx]");
-      if (!card) return;
-      const idx = Number(card.dataset.projIdx);
-      const field = e.target.dataset.field;
-      if (field) cvState.projects[idx][field] = e.target.value;
-      saveCvDraft();
-      renderPreviewAndScore();
-    });
-    document.getElementById("projList").addEventListener("click", e => {
-      const card = e.target.closest("[data-proj-idx]");
-      if (card && e.target.closest(".js-remove-proj")) {
-        cvState.projects.splice(Number(card.dataset.projIdx), 1);
-        renderProjects();
-        saveCvDraft();
-        renderPreviewAndScore();
-      }
-    });
-
-    // Tailor CV for Job
-    function tailorCvForJob(job) {
-      tailorTitle = job.title;
-      targetJobKeywords = (job.skills || []).slice(0, 10);
-      document.getElementById("cvTargetRole").value = job.title;
-      cvState.target_role = job.title;
-      cvState.personal.headline = job.title;
-
-      const banner = document.getElementById("tailorBanner");
-      document.getElementById("tailorJobTitle").textContent = job.title;
-      const kwHost = document.getElementById("tailorKeywordsWrap");
-      kwHost.innerHTML = targetJobKeywords.map(k => `<button type="button" class="verb-chip js-add-kw" data-kw="${esc(k)}">+ Add ${esc(k)}</button>`).join("");
-      banner.classList.add("visible");
-      saveCvDraft();
-      renderPreviewAndScore();
-      document.getElementById("cv-studio").scrollIntoView({ behavior: "smooth" });
-    }
-    document.getElementById("tailorKeywordsWrap").addEventListener("click", e => {
-      const btn = e.target.closest(".js-add-kw");
-      if (!btn) return;
-      const kw = btn.dataset.kw;
-      const el = document.getElementById("cvSkills");
-      const current = el.value.split(",").map(s => s.trim()).filter(Boolean);
-      if (!current.some(s => s.toLowerCase() === kw.toLowerCase())) {
-        current.push(kw);
-        el.value = current.join(", ");
-        cvState.skills = el.value;
-        saveCvDraft();
-        renderPreviewAndScore();
-      }
-    });
-    document.getElementById("clearTailorBtn").addEventListener("click", () => {
-      targetJobKeywords = [];
-      tailorTitle = "";
-      document.getElementById("tailorBanner").classList.remove("visible");
-      renderPreviewAndScore();
-    });
-
-    let analyzeTimer = null;
-    function renderPreviewAndScore() {
-      const p = cvState.personal || {};
-      const contact = [p.email, p.phone, p.location, p.linkedin, p.website].filter(Boolean).join("  |  ");
-      const skillsArr = (Array.isArray(cvState.skills) ? cvState.skills : String(cvState.skills || "").split(/[,;\n]+/)).map(s => s.trim()).filter(Boolean);
-      const exps = (cvState.experiences || []).filter(e => e.title || e.company);
-      const edus = (cvState.education || []).filter(e => e.degree || e.school);
-      const projs = (cvState.projects || []).filter(pr => pr.name);
-      const certs = String(cvState.certifications || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
-      const langs = String(cvState.languages || "").split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
-
-      const pv = document.getElementById("cvPreview");
-      pv.innerHTML = `
-        <div class="pv-header">
-          <div class="pv-name">${esc(p.full_name || "Your Full Name")}</div>
-          ${p.headline ? '<div class="pv-headline">' + esc(p.headline) + '</div>' : ""}
-          <div class="pv-contact">${esc(contact || "email@domain.com  |  +251 900 000 000  |  City, Country")}</div>
-        </div>
-        ${cvState.summary ? '<div class="pv-sec"><h4>Professional Summary</h4><p>' + esc(cvState.summary) + '</p></div>' : ""}
-        ${exps.length ? '<div class="pv-sec"><h4>Work Experience</h4>' + exps.map(e => {
-          const dt = [e.start_date, e.is_current ? "Present" : e.end_date].filter(Boolean).join(" – ");
-          const bullets = (Array.isArray(e.bullets) ? e.bullets : String(e.bullets || "").split("\n")).map(b => b.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean);
-          return '<div class="pv-row"><span>' + esc(e.title || "Role") + '</span><span>' + esc(dt) + '</span></div>' +
-            '<div class="pv-sub">' + esc([e.company, e.location].filter(Boolean).join(" — ")) + '</div>' +
-            (bullets.length ? '<ul class="pv-ul">' + bullets.map(b => '<li>' + esc(b) + '</li>').join("") + '</ul>' : "");
-        }).join("") + '</div>' : ""}
-        ${edus.length ? '<div class="pv-sec"><h4>Education</h4>' + edus.map(ed => {
-          const dt = [ed.start_date, ed.is_current ? "Present" : ed.end_date].filter(Boolean).join(" – ");
-          return '<div class="pv-row"><span>' + esc(ed.degree || "Degree") + '</span><span>' + esc(dt) + '</span></div>' +
-            '<div class="pv-sub">' + esc([ed.school, ed.details].filter(Boolean).join(" — ")) + '</div>';
-        }).join("") + '</div>' : ""}
-        ${skillsArr.length ? '<div class="pv-sec"><h4>Skills</h4><p>' + esc(skillsArr.join(", ")) + '</p></div>' : ""}
-        ${projs.length ? '<div class="pv-sec"><h4>Projects</h4>' + projs.map(pr => {
-          const bullets = (Array.isArray(pr.bullets) ? pr.bullets : String(pr.bullets || "").split("\n")).map(b => b.trim()).filter(Boolean);
-          return '<div class="pv-row"><span>' + esc(pr.name + (pr.tech ? " (" + pr.tech + ")" : "")) + '</span><span>' + esc(pr.date || "") + '</span></div>' +
-            (bullets.length ? '<ul class="pv-ul">' + bullets.map(b => '<li>' + esc(b) + '</li>').join("") + '</ul>' : "");
-        }).join("") + '</div>' : ""}
-        ${certs.length ? '<div class="pv-sec"><h4>Certifications</h4><ul class="pv-ul">' + certs.map(c => '<li>' + esc(c) + '</li>').join("") + '</ul></div>' : ""}
-        ${langs.length ? '<div class="pv-sec"><h4>Languages</h4><p>' + esc(langs.join("  |  ")) + '</p></div>' : ""}
-      `;
-
-      clearTimeout(analyzeTimer);
-      analyzeTimer = setTimeout(runAtsAnalysis, 240);
-    }
-
-    async function runAtsAnalysis() {
-      try {
-        const res = await fetch("/api/cv/analyze", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cv: cvState, target_keywords: targetJobKeywords }),
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        document.getElementById("atsScoreNum").textContent = data.score + "/100";
-        document.getElementById("atsBarFill").style.width = data.score + "%";
-        document.getElementById("atsChecks").innerHTML = (data.checks || []).map(c => `
-          <div>${c.ok ? "✅" : "⚠️"} ${esc(c.label)}</div>
-        `).join("");
-        if (data.keyword_match_pct !== null && data.keyword_match_pct !== undefined) {
-          document.getElementById("atsKwSummary").textContent =
-            "Target job keyword match: " + data.keyword_match_pct + "% (" + data.matched_keywords.length + "/" + (data.matched_keywords.length + data.missing_keywords.length) + ")";
-        } else {
-          document.getElementById("atsKwSummary").textContent = data.score >= 85 ? "Strong ATS structure — ready to export!" : "Complete missing checks to maximize ATS pass rate";
-        }
-      } catch (_) {}
-    }
-
-    async function downloadPdf() {
-      const btn = document.getElementById("downloadPdfBtn");
-      const origText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = "Generating PDF...";
-      try {
-        const res = await fetch("/api/cv/pdf", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(cvState),
-        });
-        if (!res.ok) throw new Error("PDF error");
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        const safeName = (cvState.personal.full_name || "Candidate").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "") || "Candidate";
-        a.href = url;
-        a.download = safeName + "_" + cvState.template + ".pdf";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-      } catch (err) {
-        alert("Could not generate PDF. Please check your entries and try again.");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = origText;
-      }
-    }
-    document.getElementById("downloadPdfBtn").addEventListener("click", downloadPdf);
-    document.getElementById("footerDownloadPdfBtn").addEventListener("click", downloadPdf);
-
-    // Boot
-    syncTemplateUI();
-    renderExperiences();
-    renderEducation();
-    renderProjects();
-    renderPreviewAndScore();
     loadDepartments().then(() => loadJobs(false));
     loadSources();
   </script>

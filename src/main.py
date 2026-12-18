@@ -417,6 +417,7 @@ async def main() -> None:
         fallback,
         channels_config_path=settings.channels_config_path,
         remote_sources_config_path=settings.remote_sources_config_path,
+        bot_username=bot_username,
     )
     stop_event = asyncio.Event()
     scraper_task = asyncio.create_task(

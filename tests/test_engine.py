@@ -454,12 +454,14 @@ class TestJobBotEngine(unittest.TestCase):
                         self.fallback,
                         channels_config_path=root / "config" / "channels.json",
                         remote_sources_config_path=root / "config" / "remote_sources.json",
+                        bot_username="alljobsfinderbot",
                     )
                     async with TestClient(TestServer(app)) as client:
                         r_home = await client.get("/app")
                         self.assertEqual(r_home.status, 200)
                         html_body = await r_home.text()
-                        self.assertIn("ATS CV Studio", html_body)
+                        self.assertIn("Bot CV Maker", html_body)
+                        self.assertNotIn("/api/cv/pdf", html_body)
 
                         r_jobs = await client.get("/api/jobs?scope=remote")
                         self.assertEqual(r_jobs.status, 200)
@@ -471,16 +473,103 @@ class TestJobBotEngine(unittest.TestCase):
                         r_src = await client.get("/api/sources")
                         self.assertEqual(r_src.status, 200)
                         src_data = await r_src.json()
+                        self.assertEqual(src_data["bot_username"], "alljobsfinderbot")
                         self.assertGreaterEqual(len(src_data["remote_sources"]), 3)
+                finally:
+                    await db.close()
 
-                        r_pdf = await client.post(
-                            "/api/cv/pdf",
-                            json={"template": "ats_classic", "personal": {"full_name": "Sara Tesfaye"}, "skills": ["Python"]},
-                        )
-                        self.assertEqual(r_pdf.status, 200)
-                        self.assertEqual(r_pdf.headers.get("Content-Type"), "application/pdf")
-                        pdf_data = await r_pdf.read()
-                        self.assertTrue(pdf_data.startswith(b"%PDF-1.4"))
+        asyncio.run(_verify())
+
+    def test_bot_cv_delivery_and_tailor_flow(self) -> None:
+        import asyncio
+        import tempfile
+        from unittest.mock import AsyncMock
+        from aiogram.fsm.context import FSMContext
+        from aiogram.fsm.storage.base import StorageKey
+        from aiogram.fsm.storage.memory import MemoryStorage
+        from src.cv_bot import deliver_cv_pdf, open_cv_for_job
+        from src.database import Database
+        from src.models import ClassifiedJob
+
+        async def _verify() -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                db = Database(Path(tmp) / "test.db")
+                await db.connect()
+                try:
+                    msg = AsyncMock()
+                    cv_payload = {
+                        "template": "ats_classic",
+                        "target_role": "Python Developer",
+                        "personal": {
+                            "full_name": "Dawit Bekele",
+                            "headline": "Python Developer",
+                            "email": "dawit@example.com",
+                            "phone": "+251911000111",
+                            "location": "Addis Ababa",
+                        },
+                        "summary": "Backend engineer with 3 years of experience delivering Python and PostgreSQL APIs.",
+                        "experiences": [
+                            {
+                                "title": "Python Developer",
+                                "company": "Sheger Tech",
+                                "location": "Remote",
+                                "start_date": "Feb 2023",
+                                "end_date": "Present",
+                                "is_current": True,
+                                "bullets": ["Built async scrapers handling 10k posts daily."],
+                            }
+                        ],
+                        "education": [
+                            {
+                                "degree": "BSc Software Engineering",
+                                "school": "AAiT",
+                                "start_date": "2018",
+                                "end_date": "2022",
+                            }
+                        ],
+                        "skills": ["Python", "Django", "PostgreSQL"],
+                    }
+
+                    await deliver_cv_pdf(
+                        msg,
+                        db,
+                        telegram_id=777,
+                        raw_cv=cv_payload,
+                        target_keywords=["Python", "Docker"],
+                    )
+                    msg.answer_document.assert_awaited_once()
+                    doc = msg.answer_document.call_args.kwargs["document"]
+                    self.assertTrue(doc.data.startswith(b"%PDF-1.4"))
+                    self.assertIn("Target Job Keyword Match", msg.answer_document.call_args.kwargs["caption"])
+
+                    job = ClassifiedJob(
+                        channel_username="remote_weworkremotely",
+                        channel_label="We Work Remotely",
+                        message_id=501,
+                        post_url="https://weworkremotely.com/remote-jobs/501",
+                        apply_url="https://jobs.lever.co/acme/501",
+                        is_remote=True,
+                        content_hash="tailor_hash_501",
+                        raw_text="Senior Python Engineer",
+                        title="Senior Python Engineer",
+                        department="IT & Software",
+                        experience_level="Senior",
+                        min_years=4,
+                        requirements=["Python"],
+                        skills=["python", "docker"],
+                        location="Remote",
+                        deadline=None,
+                        posted_at="2026-12-18T08:00:00+00:00",
+                    )
+                    job_id = await db.save_job(job)
+                    assert job_id is not None
+
+                    storage = MemoryStorage()
+                    state = FSMContext(storage=storage, key=StorageKey(bot_id=1, chat_id=777, user_id=777))
+                    tailor_msg = AsyncMock()
+                    await open_cv_for_job(tailor_msg, db, 777, job_id, state)
+                    tailor_msg.answer.assert_awaited_once()
+                    self.assertIn("Tailor CV for: Senior Python Engineer", tailor_msg.answer.call_args.args[0])
                 finally:
                     await db.close()
 
