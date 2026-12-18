@@ -184,7 +184,7 @@ def create_bot_router(
     remote_sources_config_path: Optional[Path] = None,
 ) -> Router:
     router = Router()
-    router.include_router(create_cv_router(db=db))
+    router.include_router(create_cv_router(db=db, web_app_url=web_app_url))
     all_depts = departments + [fallback_dept]
     dept_by_id = {d.id: d for d in all_depts}
     dept_emojis = {d.name: d.emoji for d in all_depts}
@@ -201,7 +201,7 @@ def create_bot_router(
         )
         arg = (command.args or "").strip()
         if arg == "cv":
-            await open_cv_menu(message, db, user.telegram_id, state)
+            await open_cv_menu(message, db, user.telegram_id, state, web_app_url=web_app_url)
             return
         if arg.startswith("cv_job_"):
             try:

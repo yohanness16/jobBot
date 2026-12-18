@@ -14,6 +14,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
+    WebAppInfo,
 )
 
 from src.cv_pdf import CV_TEMPLATES, analyze_cv_ats, generate_cv_pdf, normalize_cv_data
@@ -143,7 +144,22 @@ async def deliver_cv_pdf(
     )
 
 
-async def open_cv_menu(message: Message, db: Database, telegram_id: int, state: FSMContext) -> None:
+def _resolve_cv_webapp_url(web_app_url: Optional[str]) -> Optional[str]:
+    if not web_app_url or not web_app_url.startswith("https://"):
+        return None
+    base = web_app_url.rstrip("/")
+    if base.endswith("/app"):
+        return base[:-4] + "/cv"
+    return base + "/cv"
+
+
+async def open_cv_menu(
+    message: Message,
+    db: Database,
+    telegram_id: int,
+    state: FSMContext,
+    web_app_url: Optional[str] = None,
+) -> None:
     await state.clear()
     existing = await db.get_user_cv(telegram_id)
 
@@ -152,14 +168,15 @@ async def open_cv_menu(message: Message, db: Database, telegram_id: int, state: 
         rows.append([InlineKeyboardButton(text="📥 Download Saved CV (PDF)", callback_data="cv_export_saved")])
         rows.append([InlineKeyboardButton(text="✏️ Update / Edit Existing CV", callback_data="cv_edit_menu")])
         rows.append([InlineKeyboardButton(text="🎨 Switch Style & Re-export", callback_data="cv_switch_tpl_saved")])
-    rows.append([InlineKeyboardButton(text="🆕 Start Guided CV Builder", callback_data="cv_start_new")])
+    rows.append([InlineKeyboardButton(text="🆕 Start Guided CV Builder (Bot)", callback_data="cv_start_new")])
+    cv_page_url = _resolve_cv_webapp_url(web_app_url)
+    if cv_page_url:
+        rows.append([InlineKeyboardButton(text="🌐 Open Visual CV Studio", web_app=WebAppInfo(url=cv_page_url))])
 
     intro = (
-        "<b>📄 Telegram ATS CV Maker &amp; PDF Builder</b>\n\n"
-        "Everything runs right here in Telegram—choose your layout (<b>ATS Classic</b>, "
-        "<b>Modern Minimal</b>, or <b>Executive / Tech</b>), answer guided prompts "
-        "(including multiple Work Experiences &amp; Education entries with Start/End dates), "
-        "and receive your downloadable PDF directly in this chat."
+        "<b>📄 ATS CV Maker &amp; PDF Builder</b>\n\n"
+        "Build right here in Telegram chat (guided Q&amp;A with PDF delivered in chat) "
+        "or use the Visual CV Studio page with live preview."
     )
     if existing:
         name = html.escape(existing.get("personal", {}).get("full_name") or "Candidate")
@@ -218,7 +235,7 @@ async def open_cv_for_job(
         )
 
 
-def create_cv_router(db: Database) -> Router:
+def create_cv_router(db: Database, web_app_url: Optional[str] = None) -> Router:
     router = Router()
 
     @router.message(Command("cancel"))
@@ -235,7 +252,7 @@ def create_cv_router(db: Database) -> Router:
     async def cmd_cv(message: Message, state: FSMContext) -> None:
         if not message.from_user:
             return
-        await open_cv_menu(message, db, message.from_user.id, state)
+        await open_cv_menu(message, db, message.from_user.id, state, web_app_url=web_app_url)
 
     @router.callback_query(F.data.startswith("cv_for_job:"))
     async def cb_cv_for_job(callback: CallbackQuery, state: FSMContext) -> None:

@@ -460,21 +460,46 @@ class TestJobBotEngine(unittest.TestCase):
                         r_home = await client.get("/app")
                         self.assertEqual(r_home.status, 200)
                         html_body = await r_home.text()
-                        self.assertIn("Bot CV Maker", html_body)
-                        self.assertNotIn("/api/cv/pdf", html_body)
+                        self.assertIn("Filtered <span>Job Board</span>", html_body)
+                        self.assertIn('href="/cv"', html_body)
+                        self.assertIn('href="/sources"', html_body)
+                        self.assertNotIn("heroCanvas", html_body)
+
+                        r_cv = await client.get("/cv")
+                        self.assertEqual(r_cv.status, 200)
+                        cv_html = await r_cv.text()
+                        self.assertIn("ATS <span>CV Studio</span>", cv_html)
+                        self.assertIn("/api/cv/pdf", cv_html)
+
+                        r_sources = await client.get("/sources")
+                        self.assertEqual(r_sources.status, 200)
+                        self.assertIn("Monitored <span>Feeds", await r_sources.text())
 
                         r_jobs = await client.get("/api/jobs?scope=remote")
                         self.assertEqual(r_jobs.status, 200)
                         jobs_data = await r_jobs.json()
                         self.assertEqual(jobs_data["total"], 1)
+                        job_id = jobs_data["jobs"][0]["id"]
                         self.assertEqual(jobs_data["jobs"][0]["apply_url"], "https://boards.greenhouse.io/test/jobs/1")
                         self.assertTrue(jobs_data["jobs"][0]["is_remote"])
+
+                        r_job_one = await client.get(f"/api/jobs/{job_id}")
+                        self.assertEqual(r_job_one.status, 200)
+                        self.assertEqual((await r_job_one.json())["title"], "Senior Python Developer")
 
                         r_src = await client.get("/api/sources")
                         self.assertEqual(r_src.status, 200)
                         src_data = await r_src.json()
                         self.assertEqual(src_data["bot_username"], "alljobsfinderbot")
                         self.assertGreaterEqual(len(src_data["remote_sources"]), 3)
+
+                        r_pdf = await client.post(
+                            "/api/cv/pdf",
+                            json={"template": "ats_classic", "personal": {"full_name": "Sara Tesfaye"}, "skills": ["Python"]},
+                        )
+                        self.assertEqual(r_pdf.status, 200)
+                        self.assertEqual(r_pdf.headers.get("Content-Type"), "application/pdf")
+                        self.assertTrue((await r_pdf.read()).startswith(b"%PDF-1.4"))
                 finally:
                     await db.close()
 
